@@ -41,7 +41,7 @@ function Overview({ onSignIn, onEmailAuth, onForgotPassword, busy, error }: { on
           <p>Weka email yako na password utakayotumia kuingia ShuleHub.</p>
           <form className="sh-auth-form" onSubmit={e => { e.preventDefault(); void onEmailAuth(email.trim(), password, true) }}>
             <label>Email<input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="jina@example.com"/></label>
-            <label>Password<input type="password" autoComplete="new-password" minLength={6} required value={password} onChange={e => setPassword(e.target.value)} placeholder="Angalau herufi 6"/></label>
+            <label>Password<input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={e => setPassword(e.target.value)} placeholder="Mfano: ShuleHub@2026"/><small className="sh-password-hint">Angalau herufi 8, herufi kubwa (A–Z), namba na alama maalumu (@, #, $ au !).</small></label>
             <button className="sh-primary full" disabled={busy}>{busy ? 'Inatengeneza akaunti…' : 'Jisajili kwa Email'} ↗</button>
           </form>
           <button type="button" className="sh-auth-text-button" onClick={() => setAuthPage('register')}>Rudi kwenye njia za usajili</button>
