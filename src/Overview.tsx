@@ -16,15 +16,62 @@ const benefits = [
   { icon: '👨‍🏫', title: 'Mwalimu', desc: 'Pata taarifa za madarasa na masomo uliyopangiwa.' },
 ]
 
-function Overview({ onSignIn, onEmailAuth, busy, error }: { onSignIn: () => void; onEmailAuth: (email: string, password: string, createAccount: boolean) => Promise<void>; busy: boolean; error: string }) {
+function Overview({ onSignIn, onEmailAuth, onForgotPassword, busy, error }: { onSignIn: () => void; onEmailAuth: (email: string, password: string, createAccount: boolean) => Promise<void>; onForgotPassword: (email: string) => Promise<void>; busy: boolean; error: string }) {
   const [menuOpen, setMenuOpen] = useState(false)
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('register')
+  const [authPage, setAuthPage] = useState<'home' | 'register' | 'email-register' | 'login' | 'forgot'>('home')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const closeMenu = () => setMenuOpen(false)
-  const openRegister = () => { setAuthMode('register'); setMenuOpen(false); window.setTimeout(() => document.getElementById('ingia')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0) }
-  return (
-    <div className="overview">
+  const openRegister = () => { setAuthPage('register'); setMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  const openLogin = () => { setAuthPage('login'); setMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  if (authPage !== 'home') return (
+    <div className="sh-auth-bg">
+      <section className="sh-register-card sh-auth-choice">
+        <a className="sh-auth-back" href="#" onClick={e => { e.preventDefault(); setAuthPage('home') }}>← Rudi mwanzo</a>
+        <div className="sh-auth-brand"><span>🎓</span><b>Shule<span>Hub</span></b></div>
+        {authPage === 'register' && <>
+          <span className="sh-eyebrow">ANZA NA SHULEHUB</span><h1>Chagua njia ya kujisajili</h1>
+          <p>Unaweza kutumia akaunti yako ya Google au kusajili kwa barua pepe.</p>
+          <button type="button" className="sh-auth-option google" onClick={onSignIn} disabled={busy}><b>G</b><span>Continue with Google</span><i>↗</i></button>
+          <div className="sh-auth-or">AU</div>
+          <button type="button" className="sh-auth-option" onClick={() => setAuthPage('email-register')} disabled={busy}><b>✉</b><span>Jisajili kwa Email</span><i>↗</i></button>
+        </>}
+        {authPage === 'email-register' && <>
+          <span className="sh-eyebrow">USAJILI KWA EMAIL</span><h1>Tengeneza akaunti</h1>
+          <p>Weka email yako na password utakayotumia kuingia ShuleHub.</p>
+          <form className="sh-auth-form" onSubmit={e => { e.preventDefault(); void onEmailAuth(email.trim(), password, true) }}>
+            <label>Email<input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="jina@example.com"/></label>
+            <label>Password<input type="password" autoComplete="new-password" minLength={6} required value={password} onChange={e => setPassword(e.target.value)} placeholder="Angalau herufi 6"/></label>
+            <button className="sh-primary full" disabled={busy}>{busy ? 'Inatengeneza akaunti…' : 'Jisajili kwa Email'} ↗</button>
+          </form>
+          <button type="button" className="sh-auth-text-button" onClick={() => setAuthPage('register')}>Rudi kwenye njia za usajili</button>
+        </>}
+        {authPage === 'login' && <>
+          <span className="sh-eyebrow">KARIBU TENA</span><h1>Ingia ShuleHub</h1>
+          <p>Chagua njia uliyotumia kutengeneza akaunti yako.</p>
+          <form className="sh-auth-form" onSubmit={e => { e.preventDefault(); void onEmailAuth(email.trim(), password, false) }}>
+            <label>Email<input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="jina@example.com"/></label>
+            <label>Password<input type="password" autoComplete="current-password" minLength={6} required value={password} onChange={e => setPassword(e.target.value)} placeholder="Password yako"/></label>
+            <button className="sh-primary full" disabled={busy}>{busy ? 'Inaingia…' : 'Ingia kwa Email'} ↗</button>
+          </form>
+          <button type="button" className="sh-auth-text-button" onClick={() => setAuthPage('forgot')}>Umesahau password?</button>
+          <div className="sh-auth-or">AU</div>
+          <button type="button" className="sh-auth-option google" onClick={onSignIn} disabled={busy}><b>G</b><span>Continue with Google</span><i>↗</i></button>
+        </>}
+        {authPage === 'forgot' && <>
+          <span className="sh-eyebrow">UREJESHAJI WA AKAUNTI</span><h1>Umesahau password?</h1>
+          <p>Weka email uliyotumia kujisajili. Tutakutumia kiungo cha kuweka password mpya.</p>
+          <form className="sh-auth-form" onSubmit={e => { e.preventDefault(); void onForgotPassword(email.trim()) }}>
+            <label>Email<input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="jina@example.com"/></label>
+            <button className="sh-primary full" disabled={busy}>{busy ? 'Inatuma kiungo…' : 'Tuma kiungo cha password mpya'} ↗</button>
+          </form>
+          <button type="button" className="sh-auth-text-button" onClick={() => setAuthPage('login')}>Rudi kuingia</button>
+        </>}
+        {error && <p className="overview-auth-error">{error}</p>}
+      </section>
+    </div>
+  )
+
       <header className="overview-nav">
         <div className="nav-inner">
           <a className="overview-brand" href="#" onClick={closeMenu} aria-label="ShuleHub mwanzo">
@@ -38,13 +85,13 @@ function Overview({ onSignIn, onEmailAuth, busy, error }: { onSignIn: () => void
             <a href="#jinsi-inavyofanya-kazi" onClick={closeMenu}>Jinsi inavyofanya kazi</a>
             <a href="#kuhusu" onClick={closeMenu}>Kuhusu</a>
             <div className="nav-mobile-actions">
-              <button type="button" className="login-link" onClick={() => { closeMenu(); onSignIn() }}>Ingia</button>
+              <button type="button" className="login-link" onClick={openLogin}>Ingia</button>
               <button type="button" className="nav-register" onClick={openRegister}>Jisajili <span>↗</span></button>
             </div>
           </nav>
 
           <div className="nav-actions">
-            <button type="button" className="login-link" onClick={onSignIn}>Ingia</button>
+            <button type="button" className="login-link" onClick={openLogin}>Ingia</button>
             <button type="button" className="nav-register" onClick={openRegister}>Jisajili <span>↗</span></button>
           </div>
           <button type="button" className="nav-menu-toggle" aria-label={menuOpen ? 'Funga menyu' : 'Fungua menyu'} aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}>
@@ -227,23 +274,7 @@ function Overview({ onSignIn, onEmailAuth, busy, error }: { onSignIn: () => void
           <button type="button" onClick={openRegister}>Jisajili Shule Sasa <span>→</span></button>
         </section>
 
-        <section className="access-section" id="ingia">
-          <div className="access-icon">🔐</div>
-          <h2>Karibu ShuleHub</h2>
-          <p>Chagua njia unayotaka kutumia kujiunga au kuingia ShuleHub.</p>
-          <div className="overview-auth-tabs">
-            <button type="button" className={authMode === 'register' ? 'active' : ''} onClick={() => setAuthMode('register')}>Jisajili</button>
-            <button type="button" className={authMode === 'login' ? 'active' : ''} onClick={() => setAuthMode('login')}>Ingia</button>
-          </div>
-          <form className="overview-email-form" onSubmit={e => { e.preventDefault(); void onEmailAuth(email.trim(), password, authMode === 'register') }}>
-            <label>Email<input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="jina@example.com" /></label>
-            <label>Password<input type="password" autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} minLength={6} required value={password} onChange={e => setPassword(e.target.value)} placeholder="Angalau herufi 6" /></label>
-            <button type="submit" className="overview-google-button" disabled={busy}>{busy ? 'Inachakata…' : authMode === 'register' ? 'Jisajili kwa Email' : 'Ingia kwa Email'} <span>↗</span></button>
-          </form>
-          <div className="overview-auth-divider"><span>AU</span></div>
-          <button type="button" className="overview-google-button" onClick={onSignIn} disabled={busy}>{busy ? "Inaelekeza Google..." : "Continue with Google"} <span>↗</span></button>
-          {error && <p className="overview-auth-error">{error}</p>}
-        </section>
+
       </main>
 
 {/* MFANO WA RIPOTI NA TIMETABLE */}
