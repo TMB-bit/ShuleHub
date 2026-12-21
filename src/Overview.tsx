@@ -72,6 +72,8 @@ function Overview({ onSignIn, onEmailAuth, onForgotPassword, busy, error }: { on
     </div>
   )
 
+  return (
+    <div className="overview">
       <header className="overview-nav">
         <div className="nav-inner">
           <a className="overview-brand" href="#" onClick={closeMenu} aria-label="ShuleHub mwanzo">
