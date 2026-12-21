@@ -1510,3 +1510,26 @@
 .access-section .overview-auth-divider{display:flex;align-items:center;gap:12px;max-width:420px;margin:18px auto;color:#718096;font-size:12px;font-weight:800}
 .access-section .overview-auth-divider:before,.access-section .overview-auth-divider:after{content:"";height:1px;flex:1;background:#dce3ec}
 .access-section>.overview-google-button{max-width:420px;width:100%}
+
+
+/* Dedicated authentication pages */
+.sh-auth-choice{width:min(100% - 32px,460px);box-sizing:border-box}
+.sh-auth-back{display:inline-block;color:#526579;text-decoration:none;font-weight:750;margin-bottom:22px}
+.sh-auth-brand{display:flex;align-items:center;gap:10px;margin-bottom:30px;color:#142b45;font-size:23px}
+.sh-auth-brand>span{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#fff1e5}
+.sh-auth-brand b>span{color:#e87519}
+.sh-auth-choice h1{font-size:29px;line-height:1.2;margin:10px 0;color:#142b45}
+.sh-auth-choice>p{color:#607286;line-height:1.7;margin:0 0 24px}
+.sh-auth-option{width:100%;min-height:58px;display:flex;align-items:center;gap:14px;padding:12px 16px;border:1px solid #dce5ed;border-radius:12px;background:#fff;color:#17324d;font:inherit;font-weight:800;text-align:left;cursor:pointer}
+.sh-auth-option:hover{border-color:#f0b17f;background:#fffaf6}
+.sh-auth-option>b{width:32px;height:32px;display:grid;place-items:center;border-radius:9px;background:#f1f5f9;font-size:17px}
+.sh-auth-option.google>b{color:#4285f4}
+.sh-auth-option>span{flex:1}
+.sh-auth-option>i{font-style:normal;color:#d96b12}
+.sh-auth-option:disabled{opacity:.6;cursor:wait}
+.sh-auth-or{text-align:center;color:#8492a2;font-size:11px;font-weight:850;margin:18px 0}
+.sh-auth-form{display:grid;gap:15px;text-align:left}
+.sh-auth-form label{display:grid;gap:7px;color:#23354c;font-size:13px;font-weight:800}
+.sh-auth-form input{width:100%;box-sizing:border-box;padding:13px 14px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#14243a;font:inherit}
+.sh-auth-form input:focus{outline:0;border-color:#e87519;box-shadow:0 0 0 3px #e875191a}
+.sh-auth-text-button{display:block;margin:15px auto 0;border:0;background:none;color:#b65b12;font:inherit;font-weight:800;cursor:pointer}
