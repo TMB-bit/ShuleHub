@@ -27,9 +27,9 @@ const isStrongPassword=(value:string)=>value.length>=8&&/[A-Z]/.test(value)&&/[0
 const passwordRule='Password iwe na angalau herufi 8, herufi kubwa (A–Z), namba na alama maalumu (@, #, $ au !).'
 
 export default function App(){
- const [session,setSession]=useState<any>(null),[loading,setLoading]=useState(true),[profile,setProfile]=useState<R|null>(null),
+ const [session,setSession]=useState<any>(null),[loading,setLoading]=useState(true),[profile,setProfile]=useState<R|null>(null)
  const [members,setMembers]=useState<R[]>([]),[school,setSchool]=useState<R|null>(null),[branches,setBranches]=useState<R[]>([]),[branchId,setBranchId]=useState('')
- const [page,setPage]=useState<Page>('dashboard'),[mobile,setMobile]=useState(false),[busy,setBusy]=useState(false),[recovery,setRecovery]=useState(new URLSearchParams(window.location.search).get('reset-password')==='1'),[newPassword,setNewPassword]=useState('')
+ const [page,setPage]=useState<Page>('dashboard'),[mobile,setMobile]=useState(false),[busy,setBusy]=useState(false),[recovery,setRecovery]=useState(new URLSearchParams(window.location.search).get('reset-password')==='1'),[newPassword,setNewPassword]=useState(''),[confirmNewPassword,setConfirmNewPassword]=useState('')
  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[rows,setRows]=useState<R[]>([]),[search,setSearch]=useState('')
  const [modal,setModal]=useState(false),[form,setForm]=useState<R>({}),[register,setRegister]=useState(false)
  const [schoolForm,setSchoolForm]=useState({name:'',type:'single',levels:['primary'] as string[],logo:null as File|null})
