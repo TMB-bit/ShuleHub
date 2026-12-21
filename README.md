@@ -1,75 +1,82 @@
-# React + TypeScript + Vite
+# ShuleHub
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+ShuleHub ni jukwaa la usimamizi wa shule nyingi (multi-tenant), linalotumia React, TypeScript, Vite, Supabase Auth na PostgreSQL.
 
-Currently, two official plugins are available:
+## Mfumo uliopo sasa
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Kuingia na kujisajili kwa **Google OAuth pekee** kupitia Supabase Auth.
+- Usajili wa shule na mmiliki wake kwa operesheni moja ya database.
+- Ngazi za elimu: Primary, Secondary/O-Level na Advanced/A-Level.
+- Muundo wa school → branches/campuses → users/memberships.
+- Majukumu: School Owner, Secretary na Teacher.
+- Data za wanafunzi, walimu, madarasa, masomo, mahudhurio, mitihani, matokeo na ratiba.
+- Mialiko ya Secretary/Teacher inayofungwa kwa email ya Google na kuisha baada ya siku 7.
+- Row Level Security (RLS), tenant-aware foreign keys na profile trigger.
+- Jaribio la miezi sita kwa shule mpya.
+- UI inayojirekebisha kwa simu na desktop.
 
-## React Compiler
+## Local development
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Mahitaji: Node.js 22+ na npm.
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm install
+npm run dev
+npm run build
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Vite hutumia mipangilio hii ya Supabase (publishable key ni public client key; usiweke service-role/secret key kwenye frontend):
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Project ya ShuleHub kwa sasa ina fallback ya public project URL na publishable key kwenye `src/lib/supabase.ts`. Unaweza kuzibadilisha kwa environment variables bila kubadilisha code.
 
-```
+## Google OAuth setup — lazima kabla ya login
+
+1. Fungua Supabase project **Shule hub**.
+2. Nenda **Authentication → Sign In / Providers → Google** na uwashe Google.
+3. Tengeneza OAuth Client ID na Client Secret kwenye Google Cloud Console.
+4. Weka redirect URI ya Google OAuth kama:
+
+   `https://fboeeftlgrtqtpowudro.supabase.co/auth/v1/callback`
+
+5. Kwenye Supabase **Authentication → URL Configuration**, weka Site URL kuwa `https://shulehub.pages.dev` na ongeza redirect URLs zinazotumika, ikiwemo:
+   - `https://shulehub.pages.dev/**`
+   - `https://shulehub.us.ci/**`
+   - `https://www.shulehub.us.ci/**`
+   - `http://localhost:5173/**`
+
+Google Client Secret ni siri: iweke ndani ya Supabase Dashboard pekee. Usiweke kwenye GitHub, frontend, au mazungumzo.
+
+## Deployment
+
+GitHub Actions hujenga na kupeleka `dist` kwenda Cloudflare Pages project `shulehub` baada ya mabadiliko kwenye `main`. Workflow inahitaji GitHub Actions secrets:
+
+- `CLOUDFLARE_API_TOKEN`
+- `CLOUDFLARE_ACCOUNT_ID`
+
+Supabase URL na publishable key si siri; zinaweza kutolewa kupitia Vite environment variables.
+
+## Database
+
+Database iko kwenye Supabase project ref `fboeeftlgrtqtpowudro`. Migrations zimetumika kwenye project hii:
+
+- `shulehub_core_school_management`
+- `shulehub_role_permissions_and_invitations`
+- `shulehub_secure_google_invitations`
+- `shulehub_security_and_tenant_integrity`
+- `shulehub_private_rpc_hardening`
+
+TypeScript schema snapshot ipo `src/lib/database.types.ts`.
+
+## Mambo yanayohitaji kukamilishwa kabla ya production
+
+- Kuwasha na kuthibitisha Google OAuth credentials kwenye Supabase/Google Cloud.
+- End-to-end testing ya login, onboarding, invitation, na role permissions.
+- Kuboresha fomu za attendance/results/timetable ili kutumia dropdowns zinazotokana na records badala ya kuandika UUID.
+- Academic-year setup, student enrollment, teacher-subject assignment na report-card export.
+- School public websites na routing ya subdomains tatu kwa kila shule; Cloudflare Pages haitengenezi subdomains za kila tenant moja kwa moja bila domain-routing/DNS implementation.
+- Billing/payment integration, subscription enforcement, backups, audit log na production monitoring.
+
+Usichukulie vipengele vilivyo kwenye orodha ya mwisho kuwa vimekamilika kwa sababu vimeonyeshwa kwenye roadmap.
