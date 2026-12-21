@@ -1533,3 +1533,7 @@
 .sh-auth-form input{width:100%;box-sizing:border-box;padding:13px 14px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#14243a;font:inherit}
 .sh-auth-form input:focus{outline:0;border-color:#e87519;box-shadow:0 0 0 3px #e875191a}
 .sh-auth-text-button{display:block;margin:15px auto 0;border:0;background:none;color:#b65b12;font:inherit;font-weight:800;cursor:pointer}
+
+
+/* Password strength guidance */
+.sh-password-hint{display:block;color:#607286;font-size:12px;font-weight:600;line-height:1.55;margin-top:-2px}
