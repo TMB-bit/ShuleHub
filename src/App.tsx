@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { Activity, ArrowUpRight, Bell, BookOpen, Building2, CalendarDays, Check, ChevronDown, ClipboardList, FileBarChart, GraduationCap, LayoutDashboard, LogOut, Menu, Plus, Search, Settings, ShieldCheck, School, Users, UserPlus, X } from 'lucide-react'
+import { ArrowUpRight, BookOpen, Building2, CalendarDays, Check, ChevronDown, ClipboardList, FileBarChart, GraduationCap, LayoutDashboard, LogOut, Menu, Plus, Search, Settings, ShieldCheck, School, Users, UserPlus, X } from 'lucide-react'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import './App.css'
 
@@ -31,8 +31,7 @@ export default function App(){
  const [schoolForm,setSchoolForm]=useState({name:'',type:'single',levels:['primary'] as string[],logo:null as File|null})
  const [invite,setInvite]=useState({email:'',role:'secretary',branch: ''}),[inviteLink,setInviteLink]=useState('')
  const [switchOpen,setSwitchOpen]=useState(false),[schoolList,setSchoolList]=useState<R[]>([])
- const role=members.find(m=>m.school_id===school?.id)?.role??'school_owner',canManage=role!=='teacher',owner=role==='school_owner'
- const branch=branches.find(b=>b.id===branchId)??branches[0]
+ const role=members.find(m=>m.school_id===school?.id)?.role??'school_owner',canManage=role!=='teacher'
  const flash=(s:string)=>{setNotice(s);window.setTimeout(()=>setNotice(''),4000)}
  const load=useCallback(async(uid:string)=>{
   const [p,m]=await Promise.all([supabase.from('profiles').select('*').eq('id',uid).maybeSingle(),supabase.from('memberships').select('*,schools(*)').eq('user_id',uid).eq('status','active')])
