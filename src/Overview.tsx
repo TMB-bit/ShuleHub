@@ -16,7 +16,7 @@ const benefits = [
   { icon: '👨‍🏫', title: 'Mwalimu', desc: 'Pata taarifa za madarasa na masomo uliyopangiwa.' },
 ]
 
-function Overview({ onSignIn, onEmailAuth, onForgotPassword, onResendConfirmation, pendingConfirmationEmail, busy, error }: { onSignIn: () => void; onEmailAuth: (email: string, password: string, createAccount: boolean) => Promise<void>; onForgotPassword: (email: string) => Promise<void>; onResendConfirmation: (email: string) => Promise<void>; pendingConfirmationEmail: string; busy: boolean; error: string }) {
+function Overview({ onSignIn, onEmailAuth, onForgotPassword, busy, error }: { onSignIn: () => void; onEmailAuth: (email: string, password: string, createAccount: boolean) => Promise<void>; onForgotPassword: (email: string) => Promise<void>; busy: boolean; error: string }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [authPage, setAuthPage] = useState<'home' | 'register' | 'email-register' | 'login' | 'forgot'>('home')
   const [email, setEmail] = useState('')
@@ -45,7 +45,7 @@ function Overview({ onSignIn, onEmailAuth, onForgotPassword, onResendConfirmatio
             <button className="sh-primary full" disabled={busy}>{busy ? 'Inatengeneza akaunti…' : 'Jisajili kwa Email'} ↗</button>
           </form>
           <button type="button" className="sh-auth-text-button" onClick={() => setAuthPage('register')}>Rudi kwenye njia za usajili</button>
-          {pendingConfirmationEmail && <button type="button" className="sh-auth-text-button" disabled={busy} onClick={() => void onResendConfirmation(pendingConfirmationEmail)}>{busy ? 'Inatuma…' : 'Hujapokea email? Tuma confirmation tena'}</button>}
+          <button type="button" className="sh-auth-text-button" onClick={() => setAuthPage('login')}>Tayari una akaunti? Ingia hapa</button>
         </>}
         {authPage === 'login' && <>
           <span className="sh-eyebrow">KARIBU TENA</span><h1>Ingia ShuleHub</h1>
@@ -56,6 +56,7 @@ function Overview({ onSignIn, onEmailAuth, onForgotPassword, onResendConfirmatio
             <button className="sh-primary full" disabled={busy}>{busy ? 'Inaingia…' : 'Ingia kwa Email'} ↗</button>
           </form>
           <button type="button" className="sh-auth-text-button" onClick={() => setAuthPage('forgot')}>Umesahau password?</button>
+          <button type="button" className="sh-auth-text-button" onClick={() => setAuthPage('email-register')}>Huna akaunti? Jisajili</button>
           <div className="sh-auth-or">AU</div>
           <button type="button" className="sh-auth-option google" onClick={onSignIn} disabled={busy}><b>G</b><span>Continue with Google</span><i>↗</i></button>
         </>}
