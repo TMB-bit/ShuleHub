@@ -22,6 +22,7 @@ function Overview({ onSignIn, onEmailAuth, busy, error }: { onSignIn: () => void
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const closeMenu = () => setMenuOpen(false)
+  const openRegister = () => { setAuthMode('register'); setMenuOpen(false); window.setTimeout(() => document.getElementById('ingia')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0) }
   return (
     <div className="overview">
       <header className="overview-nav">
@@ -38,13 +39,13 @@ function Overview({ onSignIn, onEmailAuth, busy, error }: { onSignIn: () => void
             <a href="#kuhusu" onClick={closeMenu}>Kuhusu</a>
             <div className="nav-mobile-actions">
               <button type="button" className="login-link" onClick={() => { closeMenu(); onSignIn() }}>Ingia</button>
-              <button type="button" className="nav-register" onClick={() => { closeMenu(); onSignIn() }}>Jisajili <span>↗</span></button>
+              <button type="button" className="nav-register" onClick={openRegister}>Jisajili <span>↗</span></button>
             </div>
           </nav>
 
           <div className="nav-actions">
             <button type="button" className="login-link" onClick={onSignIn}>Ingia</button>
-            <button type="button" className="nav-register" onClick={onSignIn}>Jisajili <span>↗</span></button>
+            <button type="button" className="nav-register" onClick={openRegister}>Jisajili <span>↗</span></button>
           </div>
           <button type="button" className="nav-menu-toggle" aria-label={menuOpen ? 'Funga menyu' : 'Fungua menyu'} aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}>
             <span /><span /><span />
@@ -72,7 +73,7 @@ function Overview({ onSignIn, onEmailAuth, busy, error }: { onSignIn: () => void
             </p>
 
             <div className="hero-actions">
-              <button type="button" onClick={onSignIn} className="hero-primary">Jisajili Shule Yako <span>→</span></button>
+              <button type="button" onClick={openRegister} className="hero-primary">Jisajili Shule Yako <span>→</span></button>
               <a href="#huduma" className="hero-secondary"><span className="play-icon">▶</span> Gundua huduma</a>
             </div>
 
@@ -223,7 +224,7 @@ function Overview({ onSignIn, onEmailAuth, busy, error }: { onSignIn: () => void
             <h2>Shule yako inastahili usimamizi bora.</h2>
             <p>Jisajili na uanze kuandaa mfumo wa shule yako.</p>
           </div>
-          <button type="button" onClick={onSignIn}>Jisajili Shule Sasa <span>→</span></button>
+          <button type="button" onClick={openRegister}>Jisajili Shule Sasa <span>→</span></button>
         </section>
 
         <section className="access-section" id="ingia">
