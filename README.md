@@ -81,3 +81,14 @@ TypeScript schema snapshot ipo `src/lib/database.types.ts`.
 - Billing/payment integration, subscription enforcement, backups, audit log na production monitoring.
 
 Usichukulie vipengele vilivyo kwenye orodha ya mwisho kuwa vimekamilika kwa sababu vimeonyeshwa kwenye roadmap.
+
+
+## Anwani za tovuti za kila ngazi
+
+Wakati mmiliki anaposajili shule, mfumo hutengeneza slug moja ya shule na URL kwa kila ngazi iliyochaguliwa:
+
+- `{slug}-primary.shulehub.us.ci`
+- `{slug}-secondary.shulehub.us.ci`
+- `{slug}-advanced.shulehub.us.ci`
+
+URL hizi zinaonekana kwenye dashboard ya mmiliki. Public website hutumia RPC `resolve_public_school_site(hostname)` kutambua shule na ngazi husika. Uelekezaji wa subdomain unahitaji wildcard DNS na Cloudflare Worker iliyo kwenye repo `TMB-bit/ShuleHub-website`.
