@@ -1,0 +1,17 @@
+{
+  "name": "ShuleHub",
+  "short_name": "ShuleHub",
+  "description": "School Management Platform",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f7fb",
+  "theme_color": "#10243e",
+  "icons": [
+    {
+      "src": "/shulehub.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
