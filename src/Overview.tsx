@@ -15,7 +15,7 @@ const benefits = [
   { icon: '👨‍🏫', title: 'Mwalimu', desc: 'Pata taarifa za madarasa na masomo uliyopangiwa.' },
 ]
 
-function Overview() {
+function Overview({ onSignIn, busy, error }: { onSignIn: () => void; busy: boolean; error: string }) {
   return (
     <div className="overview">
       <header className="overview-nav">
@@ -32,8 +32,8 @@ function Overview() {
         </nav>
 
         <div className="nav-actions">
-          <a className="login-link" href="#ingia">Ingia</a>
-          <a className="nav-register" href="#jiunge">Jisajili <span>↗</span></a>
+          <button type="button" className="login-link" onClick={onSignIn}>Ingia</button>
+          <button type="button" className="nav-register" onClick={onSignIn}>Jisajili <span>↗</span></button>
         </div>
       </header>
 
@@ -57,7 +57,7 @@ function Overview() {
             </p>
 
             <div className="hero-actions">
-              <a href="#jiunge" className="hero-primary">Jisajili Shule Yako <span>→</span></a>
+              <button type="button" onClick={onSignIn} className="hero-primary">Jisajili Shule Yako <span>→</span></button>
               <a href="#huduma" className="hero-secondary"><span className="play-icon">▶</span> Gundua huduma</a>
             </div>
 
@@ -208,14 +208,15 @@ function Overview() {
             <h2>Shule yako inastahili usimamizi bora.</h2>
             <p>Jisajili na uanze kuandaa mfumo wa shule yako.</p>
           </div>
-          <a href="#ingia">Jisajili Shule Sasa <span>→</span></a>
+          <button type="button" onClick={onSignIn}>Jisajili Shule Sasa <span>→</span></button>
         </section>
 
         <section className="access-section" id="ingia">
           <div className="access-icon">🔐</div>
           <h2>Karibu ShuleHub</h2>
-          <p>Sehemu ya usajili na kuingia itaunganishwa na mfumo wa akaunti.</p>
-          <a href="#jiunge">Nataka kusajili shule ↗</a>
+          <p>Jisajili au ingia kwa kutumia akaunti yako ya Google pekee.</p>
+          <button type="button" className="overview-google-button" onClick={onSignIn} disabled={busy}>{busy ? "Inaelekeza Google..." : "Continue with Google"} <span>↗</span></button>
+          {error && <p className="overview-auth-error">{error}</p>}
         </section>
       </main>
 
