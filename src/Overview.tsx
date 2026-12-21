@@ -16,8 +16,11 @@ const benefits = [
   { icon: '👨‍🏫', title: 'Mwalimu', desc: 'Pata taarifa za madarasa na masomo uliyopangiwa.' },
 ]
 
-function Overview({ onSignIn, busy, error }: { onSignIn: () => void; busy: boolean; error: string }) {
+function Overview({ onSignIn, onEmailAuth, busy, error }: { onSignIn: () => void; onEmailAuth: (email: string, password: string, createAccount: boolean) => Promise<void>; busy: boolean; error: string }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('register')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const closeMenu = () => setMenuOpen(false)
   return (
     <div className="overview">
@@ -226,7 +229,17 @@ function Overview({ onSignIn, busy, error }: { onSignIn: () => void; busy: boole
         <section className="access-section" id="ingia">
           <div className="access-icon">🔐</div>
           <h2>Karibu ShuleHub</h2>
-          <p>Jisajili au ingia kwa kutumia akaunti yako ya Google pekee.</p>
+          <p>Chagua njia unayotaka kutumia kujiunga au kuingia ShuleHub.</p>
+          <div className="overview-auth-tabs">
+            <button type="button" className={authMode === 'register' ? 'active' : ''} onClick={() => setAuthMode('register')}>Jisajili</button>
+            <button type="button" className={authMode === 'login' ? 'active' : ''} onClick={() => setAuthMode('login')}>Ingia</button>
+          </div>
+          <form className="overview-email-form" onSubmit={e => { e.preventDefault(); void onEmailAuth(email.trim(), password, authMode === 'register') }}>
+            <label>Email<input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="jina@example.com" /></label>
+            <label>Password<input type="password" autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} minLength={6} required value={password} onChange={e => setPassword(e.target.value)} placeholder="Angalau herufi 6" /></label>
+            <button type="submit" className="overview-google-button" disabled={busy}>{busy ? 'Inachakata…' : authMode === 'register' ? 'Jisajili kwa Email' : 'Ingia kwa Email'} <span>↗</span></button>
+          </form>
+          <div className="overview-auth-divider"><span>AU</span></div>
           <button type="button" className="overview-google-button" onClick={onSignIn} disabled={busy}>{busy ? "Inaelekeza Google..." : "Continue with Google"} <span>↗</span></button>
           {error && <p className="overview-auth-error">{error}</p>}
         </section>
