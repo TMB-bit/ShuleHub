@@ -1,439 +1,116 @@
-import { useState } from 'react'
-import {
-  Activity, Bell, BookOpen, Building2, ChevronDown,
-  ChevronRight, GraduationCap, LayoutDashboard, Menu,
-  Search, Settings, ShieldCheck, Users, UserRound,
-  X, Plus, ArrowUpRight, School, BookMarked,
-  ClipboardList, CircleHelp, LogOut
-} from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
+import { Activity, ArrowUpRight, Bell, BookOpen, Building2, CalendarDays, Check, ChevronDown, ClipboardList, FileBarChart, GraduationCap, LayoutDashboard, LogOut, Menu, Plus, Search, Settings, ShieldCheck, School, Users, UserPlus, X } from 'lucide-react'
+import { supabase, isSupabaseConfigured } from './lib/supabase'
+import './App.css'
 
-type Page = {
-  title: string
-  subtitle: string
+type R = Record<string, any>
+type Page = 'dashboard'|'branches'|'students'|'teachers'|'classes'|'subjects'|'attendance'|'exams'|'timetable'|'team'|'settings'
+const nav:{id:Page;label:string;icon:ReactNode;group:string}[]=[
+{id:'dashboard',label:'Muhtasari',icon:<LayoutDashboard size={18}/>,group:'KUU'},
+{id:'branches',label:'Kampasi na matawi',icon:<Building2 size={18}/>,group:'SHULE'},
+{id:'students',label:'Wanafunzi',icon:<GraduationCap size={18}/>,group:'SHULE'},
+{id:'teachers',label:'Walimu',icon:<Users size={18}/>,group:'SHULE'},
+{id:'classes',label:'Madarasa',icon:<School size={18}/>,group:'MASOMO'},
+{id:'subjects',label:'Masomo',icon:<BookOpen size={18}/>,group:'MASOMO'},
+{id:'attendance',label:'Mahudhurio',icon:<ClipboardList size={18}/>,group:'MASOMO'},
+{id:'exams',label:'Mitihani na matokeo',icon:<FileBarChart size={18}/>,group:'MASOMO'},
+{id:'timetable',label:'Ratiba',icon:<CalendarDays size={18}/>,group:'MASOMO'},
+{id:'team',label:'Watumiaji na ruhusa',icon:<UserPlus size={18}/>,group:'MFUMO'},
+{id:'settings',label:'Mipangilio',icon:<Settings size={18}/>,group:'MFUMO'}]
+const title:Record<Page,string>={dashboard:'Muhtasari',branches:'Kampasi na matawi',students:'Wanafunzi',teachers:'Walimu',classes:'Madarasa',subjects:'Masomo',attendance:'Mahudhurio',exams:'Mitihani na matokeo',timetable:'Ratiba ya masomo',team:'Watumiaji na ruhusa',settings:'Mipangilio'}
+const slug=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')
+const date=(s?:string)=>s?new Date(s).toLocaleDateString('sw-TZ',{day:'numeric',month:'short',year:'numeric'}):'—'
+
+export default function App(){
+ const [session,setSession]=useState<any>(null),[loading,setLoading]=useState(true),[profile,setProfile]=useState<R|null>(null)
+ const [members,setMembers]=useState<R[]>([]),[school,setSchool]=useState<R|null>(null),[branches,setBranches]=useState<R[]>([]),[branchId,setBranchId]=useState('')
+ const [page,setPage]=useState<Page>('dashboard'),[mobile,setMobile]=useState(false),[busy,setBusy]=useState(false)
+ const [error,setError]=useState(''),[notice,setNotice]=useState(''),[rows,setRows]=useState<R[]>([]),[search,setSearch]=useState('')
+ const [modal,setModal]=useState(false),[form,setForm]=useState<R>({}),[register,setRegister]=useState(false)
+ const [schoolForm,setSchoolForm]=useState({name:'',type:'single',levels:['primary'] as string[],logo:null as File|null})
+ const [invite,setInvite]=useState({email:'',role:'secretary',branch: ''}),[inviteLink,setInviteLink]=useState('')
+ const [switchOpen,setSwitchOpen]=useState(false),[schoolList,setSchoolList]=useState<R[]>([])
+ const role=members.find(m=>m.school_id===school?.id)?.role??'school_owner',canManage=role!=='teacher',owner=role==='school_owner'
+ const branch=branches.find(b=>b.id===branchId)??branches[0]
+ const flash=(s:string)=>{setNotice(s);window.setTimeout(()=>setNotice(''),4000)}
+ const load=useCallback(async(uid:string)=>{
+  const [p,m]=await Promise.all([supabase.from('profiles').select('*').eq('id',uid).maybeSingle(),supabase.from('memberships').select('*,schools(*)').eq('user_id',uid).eq('status','active')])
+  if(m.error)throw m.error
+  setProfile(p.data);setMembers(m.data??[])
+  const list=Array.from(new Map((m.data??[]).map((x:R)=>[x.school_id,x.schools])).values()).filter(Boolean) as R[]
+  setSchoolList(list)
+  if(list.length){const s=list[0];setSchool(s);const b=await supabase.from('branches').select('*').eq('school_id',s.id).order('created_at');if(b.error)throw b.error;setBranches(b.data??[]);setBranchId(b.data?.[0]?.id??'');setRegister(false)}
+  else{setSchool(null);setBranches([]);setRegister(true)}
+ },[])
+ useEffect(()=>{let live=true;if(!isSupabaseConfigured){setLoading(false);return}
+  supabase.auth.getSession().then(async({data})=>{if(!live)return;setSession(data.session);if(data.session){try{await load(data.session.user.id)}catch(e){setError(e instanceof Error?e.message:'Imeshindikana kupakia akaunti.')}}setLoading(false)})
+  const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,s)=>{setSession(s);if(s)window.setTimeout(()=>load(s.user.id).catch(e=>setError(e.message)),0);else{setSchool(null);setBranches([]);setMembers([]);setRegister(false)}})
+  return()=>{live=false;subscription.unsubscribe()}
+ },[load])
+ const refresh=useCallback(async()=>{
+  if(!school||!branchId){setRows([]);return}
+  const table:Record<Page,string>={dashboard:'students',branches:'branches',students:'students',teachers:'teachers',classes:'classes',subjects:'subjects',attendance:'attendance',exams:'exams',timetable:'timetable_entries',team:'memberships',settings:'profiles'}
+  if(page==='settings'){setRows(profile?[profile]:[]);return}
+  let q=supabase.from(table[page]).select('*')
+  if(page==='branches')q=q.eq('school_id',school.id)
+  else if(page==='team')q=q.eq('school_id',school.id)
+  else q=q.eq('branch_id',branchId)
+  q=q.order('created_at',{ascending:false}).limit(200)
+  const {data,error:e}=await q;if(e){setError(e.message);return}setRows(data??[])
+ },[school,branchId,page,profile])
+ useEffect(()=>{if(session&&school&&branchId)refresh()},[session,school,branchId,page,refresh])
+ const signIn=async()=>{setBusy(true);setError('');const {error:e}=await supabase.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.origin,queryParams:{prompt:'select_account'}}});if(e){setError(e.message);setBusy(false)}}
+ const signOut=async()=>{await supabase.auth.signOut();setPage('dashboard')}
+ const createSchool=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setError('');try{
+  const s=await supabase.rpc('create_school_with_owner',{p_name:schoolForm.name,p_slug:slug(schoolForm.name),p_registration_type:schoolForm.type,p_logo_path:null});if(s.error)throw s.error
+  const b=await supabase.from('branches').select('*').eq('school_id',s.data).single();if(b.error)throw b.error
+  const l=await supabase.from('branch_levels').insert(schoolForm.levels.map(level=>({school_id:s.data,branch_id:b.data.id,level})));if(l.error)throw l.error
+  if(schoolForm.logo){const ext=schoolForm.logo.name.split('.').pop()||'png',path=s.data+'/logo.'+ext;const up=await supabase.storage.from('school-logos').upload(path,schoolForm.logo,{upsert:true,contentType:schoolForm.logo.type});if(!up.error){const u=supabase.storage.from('school-logos').getPublicUrl(path);await supabase.from('schools').update({logo_path:u.data.publicUrl}).eq('id',s.data)}}
+  await load(session.user.id);flash('Shule imesajiliwa kikamilifu.')
+ }catch(e){setError(e instanceof Error?e.message:'Usajili umeshindikana.')}finally{setBusy(false)}}
+ const newForm=()=>{setError('');const defaults:Record<string,R>={branches:{name:''},students:{student_number:'',first_name:'',last_name:'',gender:'unspecified',guardian_name:'',guardian_phone:''},teachers:{first_name:'',last_name:'',email:'',phone:'',employee_number:''},classes:{name:'',level:'secondary'},subjects:{name:'',code:'',level:'secondary'},attendance:{student_id:'',attendance_date:new Date().toISOString().slice(0,10),status:'present'},exams:{name:'',level:'secondary',term_name:'Muhula wa kwanza'},timetable:{class_id:'',subject_id:'',day_of_week:'1',starts_at:'08:00',ends_at:'09:00',room:''}};setForm(defaults[page]??{});setModal(true)}
+ const save=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setError('');try{
+  const table:Record<string,string>={branches:'branches',students:'students',teachers:'teachers',classes:'classes',subjects:'subjects',attendance:'attendance',exams:'exams',timetable:'timetable_entries'}
+  let data:R={...form,school_id:school.id,branch_id:branchId}
+  if(page==='branches')data={school_id:school.id,name:form.name,slug:slug(form.name),is_headquarters:false}
+  if(page==='attendance')data.marked_by=session.user.id
+  const r=await supabase.from(table[page]).insert(data);if(r.error)throw r.error
+  setModal(false);await refresh();flash('Taarifa imehifadhiwa.')
+ }catch(e){setError(e instanceof Error?e.message:'Imeshindikana kuhifadhi.')}finally{setBusy(false)}}
+ const remove=async(r:R)=>{if(!window.confirm('Una uhakika unataka kufuta taarifa hii?'))return;const t:Record<string,string>={branches:'branches',students:'students',teachers:'teachers',classes:'classes',subjects:'subjects',attendance:'attendance',exams:'exams',timetable:'timetable_entries'};const q=await supabase.from(t[page]).delete().eq('id',r.id);if(q.error)setError(q.error.message);else{await refresh();flash('Taarifa imefutwa.')}}
+ const makeInvite=async(e:FormEvent)=>{e.preventDefault();setBusy(true);try{const r=await supabase.rpc('create_school_invitation',{p_school_id:school.id,p_branch_id:invite.branch||branchId,p_email:invite.email,p_role:invite.role});if(r.error)throw r.error;const link=window.location.origin+'/karibu?invite='+r.data;setInviteLink(link);await navigator.clipboard?.writeText(link);flash('Kiungo cha mwaliko kimenakiliwa.')}catch(e){setError(e instanceof Error?e.message:'Mwaliko haukutengenezwa.')}finally{setBusy(false)}}
+ useEffect(()=>{const token=new URLSearchParams(location.search).get('invite');if(session&&token){supabase.rpc('accept_school_invitation',{p_token:token}).then(async({error:e})=>{if(e)setError(e.message);else{history.replaceState({},'',location.pathname);await load(session.user.id);flash('Umejiunga na shule kikamilifu.')}})}},[session,load])
+ const filtered=useMemo(()=>rows.filter(r=>JSON.stringify(r).toLowerCase().includes(search.toLowerCase())),[rows,search])
+ const display=profile?.full_name||session?.user?.user_metadata?.full_name||session?.user?.email||'Mtumiaji',initials=display.split(' ').map((s:string)=>s[0]).slice(0,2).join('').toUpperCase()
+ const go=(p:Page)=>{setPage(p);setSearch('');setMobile(false);setModal(false)}
+ if(loading)return <div className="sh-loading"><Brand/><span>Inapakia mfumo salama…</span></div>
+ if(!isSupabaseConfigured)return <AuthCard configured={false} signIn={signIn} busy={busy} error={error}/>
+ if(!session)return <AuthCard configured signIn={signIn} busy={busy} error={error}/>
+ if(register)return <form className="sh-register-card" onSubmit={createSchool}><Brand/><span className="sh-eyebrow">HATUA YA KWANZA</span><h1>Sajili shule yako</h1><p>Umeingia kama <b>{session.user.email}</b>. Weka taarifa za kuanzisha shule.</p><label>Jina la shule<input required minLength={2} maxLength={180} value={schoolForm.name} onChange={e=>setSchoolForm({...schoolForm,name:e.target.value})} placeholder="Mfano: Mwisho wa Shamba Secondary School"/></label><label>Aina ya usajili<select value={schoolForm.type} onChange={e=>setSchoolForm({...schoolForm,type:e.target.value})}><option value="single">Shule moja</option><option value="group">Kikundi cha shule</option></select></label><b className="sh-label">Ngazi za elimu</b><div className="sh-levels">{[['primary','Primary'],['secondary','Secondary / O-Level'],['advanced','Advanced / A-Level']].map(([v,l])=><label className="sh-check" key={v}><input type="checkbox" checked={schoolForm.levels.includes(v)} onChange={e=>setSchoolForm({...schoolForm,levels:e.target.checked?[...schoolForm.levels,v]:schoolForm.levels.filter(x=>x!==v)})}/>{l}</label>)}</div><label>Logo ya shule <small>Hiari</small><input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={e=>setSchoolForm({...schoolForm,logo:e.target.files?.[0]??null})}/></label>{error&&<div className="sh-alert error">{error}</div>}<button className="sh-primary full" disabled={busy||!schoolForm.levels.length}>{busy?'Inasajili…':'Sajili shule na endelea'} <ArrowUpRight size={17}/></button><button type="button" className="sh-logout" onClick={signOut}><LogOut size={15}/> Toka</button></form>
+ return <div className="sh-app">
+  {mobile&&<button className="sh-overlay" onClick={()=>setMobile(false)} aria-label="Funga menyu"/>}
+  <aside className={'sh-sidebar '+(mobile?'open':'')}><div className="sh-brand-row"><Brand/><button className="sh-close" onClick={()=>setMobile(false)}><X/></button></div>
+   <button className="sh-workspace" onClick={()=>setSwitchOpen(!switchOpen)}><span className="sh-school-icon"><School size={18}/></span><span><small>SHULE INAYOTUMIKA</small><b>{school?.name}</b></span><ChevronDown size={16}/></button>
+   {switchOpen&&schoolList.length>0&&<div className="sh-school-switch">{schoolList.map(s=><button key={s.id} onClick={async()=>{setSchool(s);const b=await supabase.from('branches').select('*').eq('school_id',s.id);setBranches(b.data??[]);setBranchId(b.data?.[0]?.id??'');setSwitchOpen(false)}}>{s.name}</button>)}</div>}
+   <div className="sh-nav-scroll">{['KUU','SHULE','MASOMO','MFUMO'].map(g=><div className="sh-nav-group" key={g}><span>{g}</span>{nav.filter(n=>n.group===g).map(n=><button key={n.id} className={'sh-nav-item '+(page===n.id?'active':'')} onClick={()=>go(n.id)}>{n.icon}{n.label}{page===n.id&&<i/>}</button>)}</div>)}</div>
+   <div className="sh-sidebar-bottom"><div className="sh-plan"><ShieldCheck size={18}/><div><b>Jaribio la miezi 6</b><small>ShuleHub workspace</small></div></div><div className="sh-user"><span className="sh-avatar">{initials}</span><span><b>{display}</b><small>{role.replace('_',' ')}</small></span><button onClick={signOut}><LogOut size={17}/></button></div></div>
+  </aside>
+  <main className="sh-main"><header className="sh-topbar"><div className="sh-top-left"><button className="sh-menu" onClick={()=>setMobile(true)}><Menu/></button><div><small>ShuleHub / {school?.name}</small><b>{title[page]}</b></div></div><div className="sh-top-right">{branches.length>1&&<label className="sh-branch-select"><Building2 size={16}/><select value={branchId} onChange={e=>setBranchId(e.target.value)}>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}<span className="sh-top-avatar">{initials}</span></div></header>
+   <div className="sh-content"><div className="sh-page-heading"><div><span className="sh-eyebrow">SCHOOL MANAGEMENT WORKSPACE</span><h1>{page==='dashboard'?'Karibu, '+display.split(' ')[0]:title[page]}</h1><p>{page==='dashboard'?'Muhtasari wa shughuli za shule yako.':'Simamia '+title[page].toLowerCase()+' za '+school?.name+'.'}</p></div>{canManage&&!['dashboard','team','settings'].includes(page)&&<button className="sh-primary" onClick={newForm}><Plus size={18}/> Ongeza taarifa</button>}</div>
+   {error&&<div className="sh-alert error">{error}<button onClick={()=>setError('')}><X size={15}/></button></div>}{notice&&<div className="sh-alert success"><Check size={16}/>{notice}</div>}
+   {page==='dashboard'?<Dashboard school={school} branches={branches} branchId={branchId} go={go} role={role}/>:page==='team'?<section className="sh-panel"><PanelTitle title="Watumiaji wa shule" subtitle="Alika secretary au mwalimu kutumia akaunti yake ya Google."/><form className="sh-inline-form" onSubmit={makeInvite}><label>Email ya Google<input required type="email" value={invite.email} onChange={e=>setInvite({...invite,email:e.target.value})} placeholder="jina@gmail.com"/></label><label>Kampasi<select value={invite.branch||branchId} onChange={e=>setInvite({...invite,branch:e.target.value})}>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><label>Jukumu<select value={invite.role} onChange={e=>setInvite({...invite,role:e.target.value})}><option value="secretary">Secretary</option><option value="teacher">Mwalimu</option></select></label><button className="sh-primary" disabled={busy}>Tengeneza mwaliko</button></form>{inviteLink&&<div className="sh-invite-result"><b>Kiungo cha mwaliko</b><code>{inviteLink}</code><button onClick={()=>navigator.clipboard?.writeText(inviteLink)}>Nakili kiungo</button><small>Kiungo kinaisha baada ya siku 7 na kinahitaji email hiyo hiyo ya Google.</small></div>}<DataTable page="team" rows={filtered} canManage={false}/></section>:page==='settings'?<SettingsPanel school={school} role={role} branches={branches} refresh={()=>load(session.user.id)}/>:<section className="sh-panel"><div className="sh-list-heading"><PanelTitle title={title[page]} subtitle={filtered.length+' taarifa zimepatikana'}/><label className="sh-search"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Tafuta taarifa…"/></label></div><DataTable page={page} rows={filtered} canManage={canManage} onDelete={remove}/>{modal&&<Modal title={formTitle(page)} onClose={()=>setModal(false)}><ResourceForm page={page} form={form} setForm={setForm} busy={busy} error={error} onSubmit={save}/></Modal>}</section>}
+   <footer className="sh-footer"><span>© {new Date().getFullYear()} ShuleHub</span><span>Taarifa zinalindwa kwa ruhusa za kila shule.</span></footer></div>
+  </main>
+ </div>
 }
-
-const pages: Record<string, Page> = {
-  dashboard: {
-    title: 'Dashboard',
-    subtitle: 'Muhtasari wa mfumo wako wa ShuleHub.'
-  },
-  schools: {
-    title: 'Shule Zangu',
-    subtitle: 'Sajili na simamia shule zako.'
-  },
-  branches: {
-    title: 'Kampasi na Matawi',
-    subtitle: 'Simamia kampasi na matawi ya shule.'
-  },
-  teachers: {
-    title: 'Walimu',
-    subtitle: 'Usimamizi wa taarifa za walimu.'
-  },
-  students: {
-    title: 'Wanafunzi',
-    subtitle: 'Usimamizi wa taarifa za wanafunzi.'
-  },
-  subjects: {
-    title: 'Masomo',
-    subtitle: 'Panga masomo kulingana na ngazi za elimu.'
-  },
-  settings: {
-    title: 'Mipangilio',
-    subtitle: 'Mipangilio ya akaunti na mfumo.'
-  }
-}
-
-function App() {
-  const [activePage, setActivePage] = useState('dashboard')
-  const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [search, setSearch] = useState('')
-
-  const page = pages[activePage]
-
-  const navigate = (id: string) => {
-    setActivePage(id)
-    setSidebarOpen(false)
-  }
-
-  return (
-    <div className="app-shell">
-      {sidebarOpen && (
-        <button
-          className="sidebar-overlay"
-          aria-label="Funga menyu"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
-
-      <aside className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}>
-        <div className="brand">
-          <div className="brand-mark">
-            <GraduationCap size={25} />
-          </div>
-          <div>
-            <div className="brand-name">ShuleHub</div>
-            <div className="brand-caption">SCHOOL MANAGEMENT</div>
-          </div>
-          <button className="mobile-close" onClick={() => setSidebarOpen(false)}>
-            <X size={20} />
-          </button>
-        </div>
-
-        <div className="workspace">
-          <div className="workspace-icon"><Building2 size={18} /></div>
-          <div className="workspace-info">
-            <span>Workspace</span>
-            <strong>ShuleHub Admin</strong>
-          </div>
-          <ChevronDown size={16} />
-        </div>
-
-        <div className="nav-label">MENU KUU</div>
-        <nav className="navigation">
-          <button
-            className={`nav-item ${activePage === 'dashboard' ? 'active' : ''}`}
-            onClick={() => navigate('dashboard')}
-          >
-            <LayoutDashboard size={19} />
-            <span>Dashboard</span>
-          </button>
-
-          <div className="nav-label nav-label-spaced">USIMAMIZI WA SHULE</div>
-
-          <button
-            className={`nav-item ${activePage === 'schools' ? 'active' : ''}`}
-            onClick={() => navigate('schools')}
-          >
-            <School size={19} />
-            <span>Shule Zangu</span>
-            <ChevronRight className="nav-arrow" size={15} />
-          </button>
-
-          <button
-            className={`nav-item ${activePage === 'branches' ? 'active' : ''}`}
-            onClick={() => navigate('branches')}
-          >
-            <Building2 size={19} />
-            <span>Kampasi na Matawi</span>
-          </button>
-
-          <button
-            className={`nav-item ${activePage === 'teachers' ? 'active' : ''}`}
-            onClick={() => navigate('teachers')}
-          >
-            <Users size={19} />
-            <span>Walimu</span>
-          </button>
-
-          <button
-            className={`nav-item ${activePage === 'students' ? 'active' : ''}`}
-            onClick={() => navigate('students')}
-          >
-            <GraduationCap size={19} />
-            <span>Wanafunzi</span>
-          </button>
-
-          <button
-            className={`nav-item ${activePage === 'subjects' ? 'active' : ''}`}
-            onClick={() => navigate('subjects')}
-          >
-            <BookOpen size={19} />
-            <span>Masomo</span>
-          </button>
-
-          <div className="nav-label nav-label-spaced">MFUMO</div>
-
-          <button
-            className={`nav-item ${activePage === 'settings' ? 'active' : ''}`}
-            onClick={() => navigate('settings')}
-          >
-            <Settings size={19} />
-            <span>Mipangilio</span>
-          </button>
-        </nav>
-
-        <div className="sidebar-bottom">
-          <div className="help-card">
-            <div className="help-icon"><CircleHelp size={19} /></div>
-            <strong>Unahitaji msaada?</strong>
-            <p>Tembelea kituo chetu cha msaada.</p>
-            <button onClick={() => alert('Kituo cha msaada kitaongezwa hivi karibuni.')}>
-              Pata msaada <ArrowUpRight size={14} />
-            </button>
-          </div>
-
-          <div className="sidebar-user">
-            <div className="avatar">SA</div>
-            <div className="sidebar-user-info">
-              <strong>System Admin</strong>
-              <span>Administrator</span>
-            </div>
-            <button aria-label="Toka"><LogOut size={17} /></button>
-          </div>
-        </div>
-      </aside>
-
-      <main className="main-area">
-        <header className="topbar">
-          <div className="topbar-left">
-            <button
-              className="menu-toggle"
-              aria-label="Fungua menyu"
-              onClick={() => setSidebarOpen(true)}
-            >
-              <Menu size={22} />
-            </button>
-            <div className="breadcrumb">
-              <span>ShuleHub</span>
-              <ChevronRight size={15} />
-              <strong>{page.title}</strong>
-            </div>
-          </div>
-
-          <div className="topbar-actions">
-            <label className="search-box">
-              <Search size={17} />
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Tafuta..."
-              />
-              <kbd>⌘ K</kbd>
-            </label>
-            <button className="notification-button" aria-label="Taarifa">
-              <Bell size={19} />
-              <span className="notification-dot" />
-            </button>
-            <div className="top-profile">
-              <div className="avatar">SA</div>
-              <div>
-                <strong>System Admin</strong>
-                <span>Administrator</span>
-              </div>
-              <ChevronDown size={15} />
-            </div>
-          </div>
-        </header>
-
-        <div className="page-content">
-          <section className="welcome-row">
-            <div>
-              <div className="eyebrow">SHULEHUB MANAGEMENT</div>
-              <h1>{activePage === 'dashboard' ? 'Karibu ShuleHub 👋' : page.title}</h1>
-              <p>{activePage === 'dashboard' ? 'Simamia shughuli za shule zako kupitia sehemu moja.' : page.subtitle}</p>
-            </div>
-
-            <button className="primary-button" onClick={() => navigate('schools')}>
-              <Plus size={18} />
-              Sajili shule
-            </button>
-          </section>
-
-          {activePage === 'dashboard' ? (
-            <>
-              <section className="stats-grid">
-                <StatCard
-                  icon={<School size={21} />}
-                  label="Jumla ya shule"
-                  value="—"
-                  note="Shule zilizosajiliwa"
-                  tone="blue"
-                />
-                <StatCard
-                  icon={<Building2 size={21} />}
-                  label="Kampasi na matawi"
-                  value="—"
-                  note="Matawi yote"
-                  tone="purple"
-                />
-                <StatCard
-                  icon={<Users size={21} />}
-                  label="Walimu"
-                  value="—"
-                  note="Walimu waliosajiliwa"
-                  tone="green"
-                />
-                <StatCard
-                  icon={<GraduationCap size={21} />}
-                  label="Wanafunzi"
-                  value="—"
-                  note="Wanafunzi waliosajiliwa"
-                  tone="orange"
-                />
-              </section>
-
-              <section className="dashboard-grid">
-                <div className="panel main-panel">
-                  <div className="panel-heading">
-                    <div>
-                      <h2>Muhtasari wa shule</h2>
-                      <p>Taarifa za usimamizi wa shule zako.</p>
-                    </div>
-                    <button className="text-button" onClick={() => navigate('schools')}>
-                      Angalia zote <ArrowUpRight size={15} />
-                    </button>
-                  </div>
-
-                  <div className="empty-state">
-                    <div className="empty-icon"><School size={29} /></div>
-                    <h3>Bado hakuna shule</h3>
-                    <p>Anza kwa kusajili shule yako ili uweze kusimamia kampasi, walimu na wanafunzi.</p>
-                    <button className="primary-button" onClick={() => navigate('schools')}>
-                      <Plus size={17} /> Sajili shule ya kwanza
-                    </button>
-                  </div>
-                </div>
-
-                <div className="right-column">
-                  <div className="panel quick-panel">
-                    <div className="panel-heading">
-                      <div>
-                        <h2>Vitendo vya haraka</h2>
-                        <p>Anza hapa</p>
-                      </div>
-                    </div>
-                    <QuickAction
-                      icon={<School size={18} />}
-                      title="Sajili shule"
-                      description="Ongeza shule mpya"
-                      onClick={() => navigate('schools')}
-                    />
-                    <QuickAction
-                      icon={<Building2 size={18} />}
-                      title="Ongeza kampasi"
-                      description="Simamia matawi"
-                      onClick={() => navigate('branches')}
-                    />
-                    <QuickAction
-                      icon={<UserRound size={18} />}
-                      title="Usimamizi wa walimu"
-                      description="Angalia walimu"
-                      onClick={() => navigate('teachers')}
-                    />
-                    <QuickAction
-                      icon={<BookMarked size={18} />}
-                      title="Panga masomo"
-                      description="Masomo ya shule"
-                      onClick={() => navigate('subjects')}
-                    />
-                  </div>
-
-                  <div className="system-card">
-                    <div className="system-card-top">
-                      <div className="system-icon"><ShieldCheck size={20} /></div>
-                      <span className="system-status"><i /> Mfumo uko tayari</span>
-                    </div>
-                    <h3>ShuleHub System</h3>
-                    <p>Sehemu za mfumo zitaunganishwa na huduma za usajili na hifadhidata.</p>
-                    <div className="system-footer">
-                      <Activity size={15} /> System dashboard
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-              <section className="bottom-grid">
-                <div className="panel getting-started">
-                  <div className="panel-heading">
-                    <div>
-                      <h2>Hatua za kuanza</h2>
-                      <p>Fuata hatua hizi kuanza kutumia ShuleHub.</p>
-                    </div>
-                    <ClipboardList size={21} className="muted-icon" />
-                  </div>
-                  <div className="steps-list">
-                    <Step number="01" title="Sajili shule" description="Weka taarifa za msingi za shule." />
-                    <Step number="02" title="Ongeza kampasi" description="Sajili matawi na ngazi za elimu." />
-                    <Step number="03" title="Mteue secretary" description="Mpe secretary jukumu la kusimamia kampasi." />
-                  </div>
-                </div>
-
-                <div className="panel info-panel">
-                  <div className="info-badge"><BookOpen size={20} /></div>
-                  <h2>Usimamizi rahisi wa shule</h2>
-                  <p>ShuleHub inaleta usajili na usimamizi wa shule katika mfumo mmoja.</p>
-                  <button className="text-button" onClick={() => navigate('schools')}>
-                    Anza kutumia <ArrowUpRight size={15} />
-                  </button>
-                </div>
-              </section>
-            </>
-          ) : (
-            <section className="panel section-placeholder">
-              <div className="empty-icon"><Settings size={28} /></div>
-              <h2>{page.title}</h2>
-              <p>Sehemu hii itaandaliwa katika hatua inayofuata ya ujenzi wa ShuleHub.</p>
-              <button className="primary-button" onClick={() => navigate('dashboard')}>
-                Rudi Dashboard
-              </button>
-            </section>
-          )}
-
-          <footer className="footer">
-            <span>© {new Date().getFullYear()} ShuleHub. Haki zote zimehifadhiwa.</span>
-            <span>School Management Platform</span>
-          </footer>
-        </div>
-      </main>
-    </div>
-  )
-}
-
-function StatCard({
-  icon, label, value, note, tone
-}: {
-  icon: React.ReactNode
-  label: string
-  value: string
-  note: string
-  tone: string
-}) {
-  return (
-    <div className="stat-card">
-      <div className={`stat-icon ${tone}`}>{icon}</div>
-      <div className="stat-label">{label}</div>
-      <div className="stat-value">{value}</div>
-      <div className="stat-note">{note}</div>
-    </div>
-  )
-}
-
-function QuickAction({
-  icon, title, description, onClick
-}: {
-  icon: React.ReactNode
-  title: string
-  description: string
-  onClick: () => void
-}) {
-  return (
-    <button className="quick-action" onClick={onClick}>
-      <div className="quick-icon">{icon}</div>
-      <div className="quick-copy">
-        <strong>{title}</strong>
-        <span>{description}</span>
-      </div>
-      <ChevronRight size={17} />
-    </button>
-  )
-}
-
-function Step({
-  number, title, description
-}: {
-  number: string
-  title: string
-  description: string
-}) {
-  return (
-    <div className="step-item">
-      <div className="step-number">{number}</div>
-      <div>
-        <strong>{title}</strong>
-        <p>{description}</p>
-      </div>
-    </div>
-  )
-}
-
-export default App
+function Brand(){return <div className="sh-brand"><span><GraduationCap size={23}/></span><b>Shule<span>Hub</span></b></div>}
+function GoogleIcon(){return <svg viewBox="0 0 48 48" width="20" height="20"><path fill="#FFC107" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.7c3.9-3.6 6-8.8 6-15Z"/><path fill="#FF3D00" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.7-5.1c-1.8 1.2-4 1.9-6.8 1.9-5.2 0-9.6-3.5-11.2-8.2H5.9v5.3A20 20 0 0 0 24 44Z"/><path fill="#4CAF50" d="M12.8 27.7a12 12 0 0 1 0-7.4V15H5.9a20 20 0 0 0 0 17.9l6.9-5.2Z"/><path fill="#1976D2" d="M24 12.1c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 6.1 29.5 4 24 4A20 20 0 0 0 5.9 15l6.9 5.3c1.6-4.7 6-8.2 11.2-8.2Z"/></svg>}
+function AuthCard({configured,signIn,busy,error}:{configured:boolean;signIn:()=>void;busy:boolean;error:string}){return <div className="sh-auth-bg"><div className="sh-auth-card"><Brand/><div className="sh-auth-icon"><GraduationCap/></div><span className="sh-eyebrow">SCHOOL MANAGEMENT PLATFORM</span><h1>{configured?'Usimamizi wa shule, sehemu moja.':'Karibu ShuleHub'}</h1><p>{configured?'Ingia kwa Google kusajili shule au kuendelea na majukumu yako.':'Supabase haijaunganishwa. Weka VITE_SUPABASE_URL na VITE_SUPABASE_PUBLISHABLE_KEY kwenye GitHub Actions.'}</p>{configured&&<button className="sh-google" onClick={signIn} disabled={busy}><GoogleIcon/> Continue with Google</button>}<div className="sh-auth-note"><ShieldCheck size={16}/> Akaunti salama · Hakuna nenosiri jipya la ShuleHub</div>{error&&<div className="sh-alert error">{error}</div>}<small>Kwa kuendelea unakubali masharti ya matumizi ya ShuleHub.</small></div></div>}
+function PanelTitle({title,subtitle}:{title:string;subtitle:string}){return <div className="sh-panel-title"><h2>{title}</h2><p>{subtitle}</p></div>}
+function Dashboard({school,branches,branchId,go,role}:{school:R;branches:R[];branchId:string;go:(p:Page)=>void;role:string}){const [stats,setStats]=useState([0,0,0,0]),[recent,setRecent]=useState<R[]>([]);useEffect(()=>{let ok=true;if(!branchId)return;Promise.all(['students','teachers','classes','subjects'].map(t=>supabase.from(t).select('id',{count:'exact',head:true}).eq('branch_id',branchId))).then(r=>{if(ok)setStats(r.map(x=>x.count??0))});supabase.from('students').select('id,student_number,first_name,last_name,status,created_at').eq('branch_id',branchId).order('created_at',{ascending:false}).limit(5).then(({data})=>{if(ok)setRecent(data??[]) });return()=>{ok=false}},[branchId]);return <><div className="sh-stats">{[{l:'Wanafunzi',v:stats[0],i:<GraduationCap/>,c:'blue'},{l:'Walimu',v:stats[1],i:<Users/>,c:'green'},{l:'Madarasa',v:stats[2],i:<School/>,c:'purple'},{l:'Masomo',v:stats[3],i:<BookOpen/>,c:'orange'}].map(x=><div className="sh-stat" key={x.l}><span className={'sh-stat-icon '+x.c}>{x.i}</span><small>{x.l}</small><strong>{x.v}</strong><em>Jumla ya sasa</em></div>)}</div><div className="sh-dashboard-grid"><section className="sh-panel"><div className="sh-list-heading"><PanelTitle title="Wanafunzi waliosajiliwa karibuni" subtitle="Taarifa za kampasi hii."/><button className="sh-text-button" onClick={()=>go('students')}>Ona wote <ArrowUpRight size={15}/></button></div>{recent.length?<DataTable page="students" rows={recent} canManage={false}/>:<div className="sh-empty"><span><GraduationCap size={28}/></span><h3>Karibu kwenye {school.name}</h3><p>Hujasajili wanafunzi bado. Anza kuweka taarifa za shule yako.</p><button className="sh-primary" onClick={()=>go('students')}><Plus size={16}/> Sajili mwanafunzi</button></div>}</section><div className="sh-side-stack"><section className="sh-panel"><PanelTitle title="Vitendo vya haraka" subtitle="Anza kazi zako hapa."/><div className="sh-quick-list">{[{p:'students' as Page,t:'Sajili mwanafunzi',i:<GraduationCap/>},{p:'teachers' as Page,t:'Ongeza mwalimu',i:<UserPlus/>},{p:'attendance' as Page,t:'Rekodi mahudhurio',i:<ClipboardList/>},{p:'timetable' as Page,t:'Panga ratiba',i:<CalendarDays/>}].map(x=><button key={x.p} onClick={()=>go(x.p)}>{x.i}<span>{x.t}</span><ArrowUpRight size={15}/></button>)}</div></section><section className="sh-trial"><div><ShieldCheck size={20}/> JARIBIO LA BURE</div><h3>Miezi 6 ya kuanza</h3><p>Sanidi taarifa na anza kutumia workspace ya shule yako.</p><small>{branches.length} kampasi · {role.replace('_',' ')}</small></section></div></div></>}
+function formTitle(p:Page){const x:Partial<Record<Page,string>>={branches:'Ongeza kampasi',students:'Sajili mwanafunzi',teachers:'Sajili mwalimu',classes:'Ongeza darasa',subjects:'Ongeza somo',attendance:'Rekodi mahudhurio',exams:'Ongeza mtihani',timetable:'Panga kipindi'};return x[p]??'Ongeza taarifa'}
+function DataTable({page,rows,canManage,onDelete}:{page:Page;rows:R[];canManage:boolean;onDelete?:(r:R)=>void}){const cols:Record<string,{k:string;l:string}[]>={branches:[{k:'name',l:'Jina la kampasi'},{k:'slug',l:'Anwani fupi'}],students:[{k:'student_number',l:'Namba'},{k:'first_name',l:'Jina'},{k:'last_name',l:'Jina la mwisho'},{k:'gender',l:'Jinsia'},{k:'guardian_phone',l:'Simu ya mlezi'},{k:'status',l:'Hali'}],teachers:[{k:'employee_number',l:'Namba ya ajira'},{k:'first_name',l:'Jina'},{k:'last_name',l:'Jina la mwisho'},{k:'email',l:'Email'},{k:'phone',l:'Simu'}],classes:[{k:'name',l:'Darasa'},{k:'level',l:'Ngazi'}],subjects:[{k:'name',l:'Somo'},{k:'code',l:'Msimbo'},{k:'level',l:'Ngazi'}],attendance:[{k:'attendance_date',l:'Tarehe'},{k:'student_id',l:'Mwanafunzi ID'},{k:'status',l:'Mahudhurio'}],exams:[{k:'name',l:'Mtihani'},{k:'level',l:'Ngazi'},{k:'term_name',l:'Muhula'},{k:'starts_on',l:'Tarehe'}],timetable:[{k:'day_of_week',l:'Siku'},{k:'starts_at',l:'Kuanzia'},{k:'ends_at',l:'Mpaka'},{k:'class_id',l:'Darasa ID'},{k:'subject_id',l:'Somo ID'}],team:[{k:'user_id',l:'User ID'},{k:'role',l:'Jukumu'},{k:'status',l:'Hali'}]};const c=cols[page]??[];if(!rows.length)return <div className="sh-empty compact"><span><Activity size={26}/></span><h3>Bado hakuna taarifa</h3><p>Taarifa utakazoongeza zitaonekana hapa.</p></div>;return <div className="sh-table-wrap"><table><thead><tr>{c.map(x=><th key={x.k}>{x.l}</th>)}{canManage&&<th>Vitendo</th>}</tr></thead><tbody>{rows.map(r=><tr key={r.id}>{c.map(x=><td key={x.k}>{['created_at','attendance_date','starts_on'].includes(x.k)?date(r[x.k]):String(r[x.k]??'—')}</td>)}{canManage&&<td><button className="sh-delete" onClick={()=>onDelete?.(r)}>Futa</button></td>}</tr>)}</tbody></table></div>}
+function ResourceForm({page,form,setForm,busy,error,onSubmit}:{page:Page;form:R;setForm:(v:R)=>void;busy:boolean;error:string;onSubmit:(e:FormEvent)=>void}){const f=(k:string,l:string,t='text',opts?:[string,string][])=> <label key={k}>{l}{opts?<select required value={form[k]??''} onChange={e=>setForm({...form,[k]:e.target.value})}><option value="">Chagua…</option>{opts.map(([v,n])=><option key={v} value={v}>{n}</option>)}</select>:<input required={k!=='middle_name'&&k!=='guardian_name'&&k!=='guardian_phone'&&k!=='phone'&&k!=='email'&&k!=='employee_number'&&k!=='code'&&k!=='room'} type={t} value={form[k]??''} onChange={e=>setForm({...form,[k]:e.target.value})}/>}</label>;let fields:ReactNode[]=[];if(page==='branches')fields=[f('name','Jina la kampasi')];if(page==='students')fields=[f('student_number','Namba ya mwanafunzi'),f('first_name','Jina la kwanza'),f('middle_name','Jina la kati'),f('last_name','Jina la mwisho'),f('gender','Jinsia','text',[['male','Mwanaume'],['female','Mwanamke'],['unspecified','Haijatajwa']]),f('date_of_birth','Tarehe ya kuzaliwa','date'),f('guardian_name','Jina la mlezi'),f('guardian_phone','Simu ya mlezi','tel')];if(page==='teachers')fields=[f('first_name','Jina la kwanza'),f('last_name','Jina la mwisho'),f('employee_number','Namba ya ajira'),f('email','Email','email'),f('phone','Simu','tel')];if(page==='classes')fields=[f('name','Jina la darasa'),f('level','Ngazi','text',[['primary','Primary'],['secondary','Secondary'],['advanced','Advanced']])];if(page==='subjects')fields=[f('name','Jina la somo'),f('code','Msimbo'),f('level','Ngazi','text',[['primary','Primary'],['secondary','Secondary'],['advanced','Advanced']])];if(page==='attendance')fields=[f('student_id','Student ID'),f('attendance_date','Tarehe','date'),f('status','Hali','text',[['present','Yupo'],['absent','Hajafika'],['late','Amechelewa'],['excused','Ana ruhusa']]),f('remarks','Maelezo')];if(page==='exams')fields=[f('name','Jina la mtihani'),f('level','Ngazi','text',[['primary','Primary'],['secondary','Secondary'],['advanced','Advanced']]),f('term_name','Muhula'),f('starts_on','Tarehe','date')];if(page==='timetable')fields=[f('class_id','Darasa ID'),f('subject_id','Somo ID'),f('day_of_week','Siku','text',[['1','Jumatatu'],['2','Jumanne'],['3','Jumatano'],['4','Alhamisi'],['5','Ijumaa'],['6','Jumamosi']]),f('starts_at','Muda wa kuanza','time'),f('ends_at','Muda wa kumaliza','time'),f('room','Chumba')];return <form onSubmit={onSubmit}><div className="sh-form-grid">{fields}</div>{error&&<div className="sh-alert error">{error}</div>}<div className="sh-modal-actions"><button type="button" className="sh-secondary" onClick={()=>setForm({})}>Futa fomu</button><button className="sh-primary" disabled={busy}>{busy?'Inahifadhi…':'Hifadhi taarifa'}</button></div></form>}
+function Modal({title,children,onClose}:{title:string;children:ReactNode;onClose:()=>void}){return <div className="sh-modal-backdrop" onMouseDown={onClose}><div className="sh-modal" onMouseDown={e=>e.stopPropagation()}><div className="sh-modal-head"><h2>{title}</h2><button onClick={onClose}><X/></button></div>{children}</div></div>}
+function SettingsPanel({school,role,branches,refresh}:{school:R;role:string;branches:R[];refresh:()=>void}){const [name,setName]=useState(school.name),[busy,setBusy]=useState(false),[error,setError]=useState('');const save=async(e:FormEvent)=>{e.preventDefault();setBusy(true);const r=await supabase.from('schools').update({name}).eq('id',school.id);setError(r.error?.message??'');if(!r.error)refresh();setBusy(false)};return <section className="sh-panel"><PanelTitle title="Mipangilio ya shule" subtitle="Taarifa za msingi za workspace."/><form className="sh-settings-form" onSubmit={save}><label>Jina la shule<input value={name} onChange={e=>setName(e.target.value)} disabled={role!=='school_owner'}/></label><label>Aina ya usajili<input disabled value={school.registration_type==='group'?'Kikundi cha shule':'Shule moja'}/></label><label>Hali ya akaunti<input disabled value={school.status==='trial'?'Jaribio la bure':school.status}/></label><label>Jaribio linaisha<input disabled value={date(school.trial_ends_at)}/></label><label>Idadi ya kampasi<input disabled value={String(branches.length)}/></label>{error&&<div className="sh-alert error">{error}</div>}{role==='school_owner'&&<button className="sh-primary" disabled={busy}>Hifadhi mabadiliko</button>}</form></section>}
