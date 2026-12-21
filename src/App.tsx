@@ -47,8 +47,8 @@ export default function App(){
   else{setSchool(null);setBranches([]);setRegister(true)}
  },[])
  useEffect(()=>{let live=true;if(!isSupabaseConfigured){setLoading(false);return}
-  supabase.auth.getSession().then(async({data})=>{if(!live)return;setSession(data.session);if(data.session){try{await load(data.session.user.id)}catch(e){setError(e instanceof Error?e.message:'Imeshindikana kupakia akaunti.')}}setLoading(false)})
-  const {data:{subscription}}=supabase.auth.onAuthStateChange((event,s)=>{if(event==='PASSWORD_RECOVERY')setRecovery(true);setSession(s);if(s)window.setTimeout(()=>load(s.user.id).catch(e=>setError(e.message)),0);else{setSchool(null);setBranches([]);setMembers([]);setRegister(false)}})
+  const {data:{subscription}}=supabase.auth.onAuthStateChange((event,s)=>{if(!live)return;if(event==='PASSWORD_RECOVERY')setRecovery(true);setSession(s);if(s)window.setTimeout(()=>load(s.user.id).catch(e=>setError(e.message)),0);else{setSchool(null);setBranches([]);setMembers([]);setRegister(false)}})
+  supabase.auth.getSession().then(async({data,error:e})=>{if(!live)return;if(e)setError(e.message);setSession(data.session);if(data.session){try{await load(data.session.user.id)}catch(err){setError(err instanceof Error?err.message:'Imeshindikana kupakia akaunti.')}}setLoading(false)})
   return()=>{live=false;subscription.unsubscribe()}
  },[load])
  const refresh=useCallback(async()=>{
