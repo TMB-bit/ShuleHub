@@ -67,6 +67,7 @@ Database iko kwenye Supabase project ref `fboeeftlgrtqtpowudro`. Migrations zime
 - `shulehub_secure_google_invitations`
 - `shulehub_security_and_tenant_integrity`
 - `shulehub_private_rpc_hardening`
+- `shulehub_timetable_teacher_delete_fix`
 
 TypeScript schema snapshot ipo `src/lib/database.types.ts`.
 
