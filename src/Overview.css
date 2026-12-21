@@ -928,3 +928,171 @@
   }
 }
 
+
+
+/* Refined public navigation */
+.overview-nav {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  height: 78px;
+  padding: 0 24px;
+  background: rgba(255,255,255,.94);
+  border-bottom: 1px solid #e8eef4;
+  box-shadow: 0 5px 24px rgba(8,35,66,.045);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.nav-inner {
+  width: 100%;
+  max-width: 1320px;
+  height: 100%;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 34px;
+}
+.overview-nav .overview-brand {
+  flex: 0 0 auto;
+  font-size: 24px;
+  letter-spacing: -1.1px;
+}
+.overview-nav .brand-mark {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgba(5,155,148,.08);
+}
+.overview-nav .nav-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(18px, 2.5vw, 36px);
+  margin: 0 auto;
+}
+.overview-nav .nav-links > a {
+  position: relative;
+  padding: 29px 0;
+  color: #52647b;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.overview-nav .nav-links > a::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 20px;
+  height: 2px;
+  border-radius: 2px;
+  background: #08aaa3;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform .2s ease;
+}
+.overview-nav .nav-links > a:hover { color: #087f7b; }
+.overview-nav .nav-links > a:hover::after { transform: scaleX(1); }
+.overview-nav .nav-actions {
+  flex: 0 0 auto;
+  gap: 22px;
+}
+.overview-nav .login-link {
+  color: #263e59;
+  font-size: 13px;
+  font-weight: 800;
+}
+.overview-nav .nav-register {
+  min-height: 43px;
+  padding: 0 19px;
+  border-radius: 9px;
+  box-shadow: 0 5px 14px rgba(5,170,165,.18);
+}
+.overview-nav .nav-register:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 19px rgba(5,170,165,.25);
+}
+.nav-menu-toggle, .nav-mobile-actions { display: none; }
+
+@media (max-width: 900px) {
+  .overview-nav { padding: 0 20px; }
+  .nav-inner { gap: 18px; }
+  .overview-nav .nav-links { gap: 16px; }
+  .overview-nav .nav-links > a { font-size: 12px; }
+  .overview-nav .nav-actions { gap: 14px; }
+  .overview-nav .nav-register { padding: 0 14px; }
+}
+@media (max-width: 760px) {
+  .overview-nav {
+    height: 70px;
+    padding: 0 18px;
+  }
+  .nav-inner { gap: 12px; }
+  .overview-nav .overview-brand { font-size: 22px; }
+  .overview-nav .brand-mark { width: 39px; height: 39px; }
+  .overview-nav .nav-actions { display: none; }
+  .overview-nav .nav-links {
+    display: none;
+    position: absolute;
+    top: calc(100% + 1px);
+    left: 12px;
+    right: 12px;
+    margin: 0;
+    padding: 12px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    background: #fff;
+    border: 1px solid #e5edf3;
+    border-radius: 14px;
+    box-shadow: 0 18px 45px rgba(8,35,66,.16);
+  }
+  .overview-nav .nav-links.open { display: flex; }
+  .overview-nav .nav-links > a {
+    padding: 14px 12px;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+  .overview-nav .nav-links > a::after { display: none; }
+  .overview-nav .nav-links > a:hover { background: #f1fbfa; }
+  .overview-nav .nav-mobile-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 8px 5px;
+    margin-top: 5px;
+    border-top: 1px solid #edf1f5;
+  }
+  .overview-nav .nav-mobile-actions .login-link {
+    padding: 12px 14px;
+    font-size: 13px;
+  }
+  .overview-nav .nav-mobile-actions .nav-register {
+    min-height: 42px;
+    padding: 0 17px;
+    font-size: 13px;
+  }
+  .nav-menu-toggle {
+    width: 42px;
+    height: 42px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    border: 1px solid #dfe8ef;
+    border-radius: 10px;
+    background: #fff;
+    cursor: pointer;
+  }
+  .nav-menu-toggle span {
+    width: 17px;
+    height: 2px;
+    border-radius: 2px;
+    background: #173653;
+    transition: transform .2s ease;
+  }
+  .nav-menu-toggle:hover { background: #f2fbfa; border-color: #b9e8e3; }
+}
