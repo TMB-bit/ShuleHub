@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import './Overview.css'
 
 const services = [
@@ -16,24 +17,35 @@ const benefits = [
 ]
 
 function Overview({ onSignIn, busy, error }: { onSignIn: () => void; busy: boolean; error: string }) {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const closeMenu = () => setMenuOpen(false)
   return (
     <div className="overview">
       <header className="overview-nav">
-        <a className="overview-brand" href="#">
-          <span className="brand-mark"><span>🎓</span></span>
-          <span>Shule<span className="brand-accent">Hub</span></span>
-        </a>
+        <div className="nav-inner">
+          <a className="overview-brand" href="#" onClick={closeMenu} aria-label="ShuleHub mwanzo">
+            <span className="brand-mark"><span>🎓</span></span>
+            <span>Shule<span className="brand-accent">Hub</span></span>
+          </a>
 
-        <nav>
-          <a href="#huduma">Huduma</a>
-          <a href="#faida">Faida</a>
-          <a href="#jinsi-inavyofanya-kazi">Jinsi inavyofanya kazi</a>
-          <a href="#kuhusu">Kuhusu</a>
-        </nav>
+          <nav className={menuOpen ? 'nav-links open' : 'nav-links'} aria-label="Menyu kuu">
+            <a href="#huduma" onClick={closeMenu}>Huduma</a>
+            <a href="#faida" onClick={closeMenu}>Faida</a>
+            <a href="#jinsi-inavyofanya-kazi" onClick={closeMenu}>Jinsi inavyofanya kazi</a>
+            <a href="#kuhusu" onClick={closeMenu}>Kuhusu</a>
+            <div className="nav-mobile-actions">
+              <button type="button" className="login-link" onClick={() => { closeMenu(); onSignIn() }}>Ingia</button>
+              <button type="button" className="nav-register" onClick={() => { closeMenu(); onSignIn() }}>Jisajili <span>↗</span></button>
+            </div>
+          </nav>
 
-        <div className="nav-actions">
-          <button type="button" className="login-link" onClick={onSignIn}>Ingia</button>
-          <button type="button" className="nav-register" onClick={onSignIn}>Jisajili <span>↗</span></button>
+          <div className="nav-actions">
+            <button type="button" className="login-link" onClick={onSignIn}>Ingia</button>
+            <button type="button" className="nav-register" onClick={onSignIn}>Jisajili <span>↗</span></button>
+          </div>
+          <button type="button" className="nav-menu-toggle" aria-label={menuOpen ? 'Funga menyu' : 'Fungua menyu'} aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}>
+            <span /><span /><span />
+          </button>
         </div>
       </header>
 
