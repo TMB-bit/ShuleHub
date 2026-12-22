@@ -127,7 +127,7 @@ function Dashboard({school,branches,branchId,go}:{school:R;branches:R[];branchId
  useEffect(()=>{let live=true;const load=async()=>{
   const [levels,subjects,secretaries]=await Promise.all([
    supabase.from('branch_levels').select('id',{count:'exact',head:true}).eq('school_id',school.id),
-   supabase.from('subjects').select('id',{count:'exact',head:true}).eq('school_id',school.id),
+   supabase.from('subjects').select('id',{count:'exact',head:true}).eq('school_id',school.id).eq('is_offered',true),
    supabase.from('memberships').select('id',{count:'exact',head:true}).eq('school_id',school.id).eq('role','secretary').eq('status','active')
   ]);
   if(live)setStats([branches.length,levels.count??0,subjects.count??0,secretaries.count??0]);
