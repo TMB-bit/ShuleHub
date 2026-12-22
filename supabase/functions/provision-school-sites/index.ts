@@ -88,7 +88,8 @@ Deno.serve(async (req: Request) => {
     schoolId = String(body?.school_id ?? "");
     if (!/^[0-9a-f-]{36}$/i.test(schoolId)) return json({ success: false, message: "school_id si sahihi." }, 400);
 
-    stage = "owner_membership_check";\n    const { data: membership, error: memberError } = await service
+    stage = "owner_membership_check";
+    const { data: membership, error: memberError } = await service
       .from("memberships").select("role,status")
       .eq("school_id", schoolId).eq("user_id", authData.user.id).eq("status", "active").maybeSingle();
     if (memberError) throw memberError;
@@ -96,7 +97,8 @@ Deno.serve(async (req: Request) => {
       return json({ success: false, message: "Ni mmiliki wa shule pekee anayeweza kuanzisha DNS." }, 403);
     }
 
-    stage = "school_and_levels_lookup";\n    const [{ data: school, error: schoolError }, { data: levels, error: levelsError }] = await Promise.all([
+    stage = "school_and_levels_lookup";
+    const [{ data: school, error: schoolError }, { data: levels, error: levelsError }] = await Promise.all([
       service.from("schools").select("slug,status").eq("id", schoolId).single(),
       service.from("branch_levels").select("level").eq("school_id", schoolId),
     ]);
@@ -105,26 +107,30 @@ Deno.serve(async (req: Request) => {
     if (!school || !["trial", "active"].includes(school.status)) throw new Error("Shule haipo au haijaruhusiwa kuwa na tovuti ya umma.");
     const slug = String(school.slug ?? "").toLowerCase();
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new Error("Slug ya shule si salama kwa hostname.");
-    const hostname = `${slug}.shulehub.us.ci`;\n    stage = "save_domain_record";
+    const hostname = `${slug}.shulehub.us.ci`;
+    stage = "save_domain_record";
     const { data: domainRow, error: domainUpsertError } = await service.from("school_domains").upsert({
       school_id: schoolId, hostname, status: "pending", last_error: null,
     }, { onConflict: "school_id" }).select("id").single();
     if (domainUpsertError) throw domainUpsertError;
     const domainRowId = domainRow.id;
 
-    stage = "dnshe_list_subdomains";\n    const dnsheList = await dnsheRequest("subdomains", "list", "GET", undefined, {
+    stage = "dnshe_list_subdomains";
+    const dnsheList = await dnsheRequest("subdomains", "list", "GET", undefined, {
       rootdomain: "us.ci", search: "shulehub", per_page: "500", page: "1",
     });
     const dnsheDomain = (dnsheList.subdomains ?? []).find((x: { full_domain?: string; status?: string }) =>
       String(x.full_domain ?? "").toLowerCase() === "shulehub.us.ci" && x.status === "active");
     if (!dnsheDomain?.id) throw new Error("DNSHE API haijaona subdomain hai ya API haina ruhusa ya kuisimamia: shulehub.us.ci.");
 
-    stage = "dnshe_list_records";\n    const dnsRecordsResponse = await dnsheRequest("dns_records", "list", "GET", undefined, {
+    stage = "dnshe_list_records";
+    const dnsRecordsResponse = await dnsheRequest("dns_records", "list", "GET", undefined, {
       subdomain_id: String(dnsheDomain.id),
     });
     const dnsRecords = dnsRecordsResponse.records ?? [];
 
-    stage = "cloudflare_list_pages_domains";\n    const accountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID")!;
+    stage = "cloudflare_list_pages_domains";
+    const accountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID")!;
     const project = Deno.env.get("CLOUDFLARE_PAGES_PROJECT") || "shulehub-website";
     const pagesPath = `/accounts/${accountId}/pages/projects/${encodeURIComponent(project)}/domains`;
     const existingPages: Array<{ id?: string; name?: string }> = [];
@@ -136,7 +142,8 @@ Deno.serve(async (req: Request) => {
     }
     const results = [];
     try {
-      stage = "cloudflare_add_or_check_pages_domain";\n      const oldRecord = dnsRecords.find((x: { name?: string; type?: string }) =>
+      stage = "cloudflare_add_or_check_pages_domain";
+      const oldRecord = dnsRecords.find((x: { name?: string; type?: string }) =>
         String(x.name ?? "").toLowerCase() === hostname.toLowerCase());
       if (oldRecord && (String(oldRecord.type).toUpperCase() !== "CNAME" ||
           String((oldRecord as {content?: string}).content ?? "").toLowerCase() !== "shulehub-website.pages.dev")) {
@@ -150,7 +157,8 @@ Deno.serve(async (req: Request) => {
         pageDomain = added.result;
         existingPages.push(pageDomain);
       }
-      stage = "dnshe_create_cname_if_missing";\n      let dnsRecordId = oldRecord?.id ? String(oldRecord.id) : null;
+      stage = "dnshe_create_cname_if_missing";
+      let dnsRecordId = oldRecord?.id ? String(oldRecord.id) : null;
       if (!oldRecord) {
         const addedRecord = await dnsheRequest("dns_records", "create", "POST", {
           subdomain_id: Number(dnsheDomain.id), name: hostname, type: "CNAME",
@@ -158,7 +166,8 @@ Deno.serve(async (req: Request) => {
         });
         dnsRecordId = addedRecord.id ? String(addedRecord.id) : null;
       }
-      stage = "save_configured_status";\n      const { error: updateError } = await service.from("school_domains").update({
+      stage = "save_configured_status";
+      const { error: updateError } = await service.from("school_domains").update({
         status: "configured", dnshe_record_id: dnsRecordId,
         pages_domain_id: pageDomain?.id ? String(pageDomain.id) : null,
         last_error: null, updated_at: new Date().toISOString(),
