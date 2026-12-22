@@ -558,6 +558,24 @@ export type Database = {
           created_at: string
           id: string
           logo_path: string | null
+          motto: string | null
+          vision: string | null
+          mission: string | null
+          about: string | null
+          contact_email: string | null
+          contact_phone: string | null
+          whatsapp_phone: string | null
+          physical_address: string | null
+          postal_address: string | null
+          region: string | null
+          district: string | null
+          registration_number: string | null
+          website_url: string | null
+          facebook_url: string | null
+          instagram_url: string | null
+          youtube_url: string | null
+          headteacher_name: string | null
+          founded_year: number | null
           name: string
           owner_user_id: string
           registration_type: Database["public"]["Enums"]["school_registration_type"]
@@ -572,6 +590,24 @@ export type Database = {
           created_at?: string
           id?: string
           logo_path?: string | null
+          motto?: string | null
+          vision?: string | null
+          mission?: string | null
+          about?: string | null
+          contact_email?: string | null
+          contact_phone?: string | null
+          whatsapp_phone?: string | null
+          physical_address?: string | null
+          postal_address?: string | null
+          region?: string | null
+          district?: string | null
+          registration_number?: string | null
+          website_url?: string | null
+          facebook_url?: string | null
+          instagram_url?: string | null
+          youtube_url?: string | null
+          headteacher_name?: string | null
+          founded_year?: number | null
           name: string
           owner_user_id: string
           registration_type?: Database["public"]["Enums"]["school_registration_type"]
@@ -585,6 +621,24 @@ export type Database = {
           created_at?: string
           id?: string
           logo_path?: string | null
+          motto?: string | null
+          vision?: string | null
+          mission?: string | null
+          about?: string | null
+          contact_email?: string | null
+          contact_phone?: string | null
+          whatsapp_phone?: string | null
+          physical_address?: string | null
+          postal_address?: string | null
+          region?: string | null
+          district?: string | null
+          registration_number?: string | null
+          website_url?: string | null
+          facebook_url?: string | null
+          instagram_url?: string | null
+          youtube_url?: string | null
+          headteacher_name?: string | null
+          founded_year?: number | null
           name?: string
           owner_user_id?: string
           registration_type?: Database["public"]["Enums"]["school_registration_type"]
