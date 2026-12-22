@@ -103,12 +103,14 @@ Deno.serve(async (req: Request) => {
     if (schoolError) throw schoolError;
     if (levelsError) throw levelsError;
     if (!school || !["trial", "active"].includes(school.status)) throw new Error("Shule haipo au haijaruhusiwa kuwa na tovuti ya umma.");
-    const selectedLevels = [...new Set((levels ?? []).map((x: { level: string }) => x.level))]
-      .filter((x: string) => ["primary", "secondary", "advanced"].includes(x));
-    if (!selectedLevels.length) throw new Error("Shule haijachagua ngazi ya elimu.");
-
     const slug = String(school.slug ?? "").toLowerCase();
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new Error("Slug ya shule si salama kwa hostname.");
+    const hostname = `${slug}.shulehub.us.ci`;
+    const { data: domainRow, error: domainUpsertError } = await service.from("school_domains").upsert({
+      school_id: schoolId, hostname, status: "pending", last_error: null,
+    }, { onConflict: "school_id" }).select("id").single();
+    if (domainUpsertError) throw domainUpsertError;
+    const domainRowId = domainRow.id;
 
     const dnsheList = await dnsheRequest("subdomains", "list", "GET", undefined, {
       rootdomain: "us.ci", search: "shulehub", per_page: "500", page: "1",
@@ -133,60 +135,40 @@ Deno.serve(async (req: Request) => {
       totalPages = Number(pageResponse.result_info?.total_pages ?? 1);
     }
     const results = [];
-
-    for (const level of selectedLevels) {
-      const hostname = `${slug}-${level}.shulehub.us.ci`;
-      const rowResult = await service.from("school_site_domains").upsert({
-        school_id: schoolId, education_level: level, hostname, status: "pending", last_error: null,
-      }, { onConflict: "school_id,education_level" }).select("id").single();
-      if (rowResult.error) throw rowResult.error;
-      const rowId = rowResult.data.id;
-
-      try {
-        const oldRecord = dnsRecords.find((x: { name?: string; type?: string }) =>
-          String(x.name ?? "").toLowerCase() === hostname.toLowerCase());
-        if (oldRecord && (String(oldRecord.type).toUpperCase() !== "CNAME" ||
-            String((oldRecord as {content?: string}).content ?? "").toLowerCase() !== "shulehub-website.pages.dev")) {
-          throw new Error(`DNSHE tayari ina record tofauti kwa ${hostname}; haijabadilishwa kwa usalama.`);
-        }
-
-        let pageDomain = existingPages.find((x: { name?: string }) =>
-          String(x.name ?? "").toLowerCase() === hostname.toLowerCase());
-        if (!pageDomain) {
-          if (existingPages.length >= 100) throw new Error("Kikomo cha Cloudflare Pages Free cha custom domains 100 kimefikiwa.");
-          const added = await cloudflareRequest(pagesPath, "POST", { name: hostname });
-          pageDomain = added.result;
-          existingPages.push(pageDomain);
-        }
-
-        let dnsRecordId = oldRecord?.id ? String(oldRecord.id) : null;
-        if (!oldRecord) {
-          const addedRecord = await dnsheRequest("dns_records", "create", "POST", {
-            subdomain_id: Number(dnsheDomain.id),
-            name: hostname,
-            type: "CNAME",
-            content: "shulehub-website.pages.dev",
-            ttl: 600,
-          });
-          dnsRecordId = addedRecord.id ? String(addedRecord.id) : null;
-        }
-
-        const { error: updateError } = await service.from("school_site_domains").update({
-          status: "configured",
-          dnshe_record_id: dnsRecordId,
-          pages_domain_id: pageDomain?.id ? String(pageDomain.id) : null,
-          last_error: null,
-          updated_at: new Date().toISOString(),
-        }).eq("id", rowId);
-        if (updateError) throw updateError;
-        results.push({ hostname, status: "configured" });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "DNS provisioning failed";
-        await service.from("school_site_domains").update({
-          status: "failed", last_error: message, updated_at: new Date().toISOString(),
-        }).eq("id", rowId);
-        results.push({ hostname, status: "failed", message });
+    try {
+      const oldRecord = dnsRecords.find((x: { name?: string; type?: string }) =>
+        String(x.name ?? "").toLowerCase() === hostname.toLowerCase());
+      if (oldRecord && (String(oldRecord.type).toUpperCase() !== "CNAME" ||
+          String((oldRecord as {content?: string}).content ?? "").toLowerCase() !== "shulehub-website.pages.dev")) {
+        throw new Error(`DNSHE tayari ina record tofauti kwa ${hostname}; haijabadilishwa kwa usalama.`);
       }
+      let pageDomain = existingPages.find((x: { name?: string }) =>
+        String(x.name ?? "").toLowerCase() === hostname.toLowerCase());
+      if (!pageDomain) {
+        if (existingPages.length >= 100) throw new Error("Kikomo cha Cloudflare Pages Free cha custom domains 100 kimefikiwa.");
+        const added = await cloudflareRequest(pagesPath, "POST", { name: hostname });
+        pageDomain = added.result;
+        existingPages.push(pageDomain);
+      }
+      let dnsRecordId = oldRecord?.id ? String(oldRecord.id) : null;
+      if (!oldRecord) {
+        const addedRecord = await dnsheRequest("dns_records", "create", "POST", {
+          subdomain_id: Number(dnsheDomain.id), name: hostname, type: "CNAME",
+          content: "shulehub-website.pages.dev", ttl: 600,
+        });
+        dnsRecordId = addedRecord.id ? String(addedRecord.id) : null;
+      }
+      const { error: updateError } = await service.from("school_domains").update({
+        status: "configured", dnshe_record_id: dnsRecordId,
+        pages_domain_id: pageDomain?.id ? String(pageDomain.id) : null,
+        last_error: null, updated_at: new Date().toISOString(),
+      }).eq("id", domainRowId);
+      if (updateError) throw updateError;
+      results.push({ hostname, status: "configured" });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "DNS provisioning failed";
+      await service.from("school_domains").update({ status: "failed", last_error: message, updated_at: new Date().toISOString() }).eq("id", domainRowId);
+      results.push({ hostname, status: "failed", message });
     }
 
     const success = results.every((x: { status: string }) => x.status === "configured");
@@ -201,7 +183,7 @@ Deno.serve(async (req: Request) => {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Provisioning failed";
     if (schoolId) {
-      await service.from("school_site_domains").update({
+      await service.from("school_domains").update({
         status: "failed", last_error: message, updated_at: new Date().toISOString(),
       }).eq("school_id", schoolId).eq("status", "pending");
     }
