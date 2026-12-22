@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { Activity, ArrowUpRight, BookOpen, Building2, CalendarDays, Check, ChevronDown, ClipboardList, FileBarChart, GraduationCap, LayoutDashboard, LogOut, Menu, Plus, Search, Settings, ShieldCheck, School, Users, UserPlus, X } from 'lucide-react'
+import { Activity, ArrowUpRight, BookOpen, Building2, Check, ChevronDown, GraduationCap, LayoutDashboard, LogOut, Menu, Plus, Search, Settings, ShieldCheck, School, Users, UserPlus, X } from 'lucide-react'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import Overview from './Overview'
 import SchoolProfile from './SchoolProfile'
