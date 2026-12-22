@@ -23,7 +23,7 @@ const levelNames:Record<string,string>={primary:'Primary',secondary:'Secondary /
 const schoolSiteUrl=(schoolSlug:string)=>`https://${schoolSlug}.shulehub.us.ci`
 const date=(s?:string)=>s?new Date(s).toLocaleDateString('sw-TZ',{day:'numeric',month:'short',year:'numeric'}):'—'
 const isStrongPassword=(value:string)=>value.length>=8&&/[A-Z]/.test(value)&&/[0-9]/.test(value)&&/[^A-Za-z0-9]/.test(value)
-const passwordRule='Password iwe na herufi na angalau namba moja; urefu uwe herufi 8 hadi 12.'
+const passwordRule='Password iwe na angalau herufi 8, herufi kubwa (A–Z), namba na alama maalumu (@, #, $ au !).'
 const secretaryErrorMessage=async(error:unknown)=>{const e=error as {message?:string;context?:Response};try{if(e.context){const response=e.context.clone();const body=await response.json();if(typeof body?.error==='string')return body.error}}catch{}return e.message||'Hitilafu imetokea. Tafadhali jaribu tena.'}
 
 export default function App(){
