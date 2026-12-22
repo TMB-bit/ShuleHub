@@ -135,7 +135,10 @@ Deno.serve(async (req: Request) => {
     const dnsheSubdomains = listCandidates.find((value) => Array.isArray(value)) ?? [];
     const dnsheDomain = dnsheSubdomains.find((x: { id?: string | number; full_domain?: string; subdomain?: string; rootdomain?: string; status?: string }) => {
       const fullDomain = String(x.full_domain ?? (x.subdomain && x.rootdomain ? `${x.subdomain}.${x.rootdomain}` : "")).toLowerCase();
-      return fullDomain === "shulehub.us.ci" && String(x.status ?? "").toLowerCase() === "active";
+      const status = String(x.status ?? "").trim().toLowerCase();
+      // DNSHE may label an owned root domain as "Registered" while child
+      // subdomains and DNS records use "active". Both are valid parent states.
+      return fullDomain === "shulehub.us.ci" && ["active", "registered"].includes(status);
     });
     if (!dnsheDomain?.id) {
       const candidates = dnsheSubdomains.slice(0, 12).map((x: { id?: string | number; full_domain?: string; subdomain?: string; rootdomain?: string; status?: string }) => ({
