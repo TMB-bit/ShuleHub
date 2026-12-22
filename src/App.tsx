@@ -57,8 +57,8 @@ export default function App(){
   return()=>{live=false;subscription.unsubscribe()}
  },[load])
  const refresh=useCallback(async()=>{
-  if(!school||!branchId){setRows([]);return}
-  const table:Record<Page,string>={dashboard:'students',branches:'branches',students:'students',teachers:'teachers',classes:'classes',subjects:'subjects',attendance:'attendance',exams:'exams',results:'exam_results',timetable:'timetable_entries',team:'memberships',settings:'profiles'}
+  if(!school||!branchId||page==='sites'){setRows([]);return}
+  const table:Record<Page,string>={dashboard:'students',sites:'school_domains',branches:'branches',students:'students',teachers:'teachers',classes:'classes',subjects:'subjects',attendance:'attendance',exams:'exams',results:'exam_results',timetable:'timetable_entries',team:'memberships',settings:'profiles'}
   if(page==='settings'){setRows(profile?[profile]:[]);return}
   let q=supabase.from(table[page]).select('*')
   if(page==='branches')q=q.eq('school_id',school.id)
