@@ -32,3 +32,14 @@
 .sh-owner-actions button b{font-size:13px;color:#24435e}
 .sh-owner-actions button small{font-size:11px;color:#8192a2;line-height:1.5}
 @media(max-width:760px){.sh-owner-dashboard-grid{grid-template-columns:1fr}}
+
+.sh-secretary-form{grid-template-columns:1fr 1fr 1fr auto;align-items:end}
+.sh-pin-note{margin:0 0 18px;color:#71869a;font-size:11px;line-height:1.65}
+.sh-secretary-list{margin-top:22px;border-top:1px solid #edf1f5;padding-top:18px}
+.sh-secretary-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 2px;border-bottom:1px solid #edf1f5}
+.sh-secretary-row>div{display:grid;gap:5px}
+.sh-secretary-row b{color:#28445f;font-size:12px}
+.sh-secretary-row small{color:#8293a3;font-size:10px}
+.sh-empty{color:#8393a3;font-size:12px;padding:12px 0}
+@media(max-width:760px){.sh-secretary-form{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.sh-secretary-form{grid-template-columns:1fr}.sh-secretary-row{align-items:flex-start;flex-direction:column}}
