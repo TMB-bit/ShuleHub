@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
     if (membershipError || !membership) throw new Error("Active school-owner permission is required.");
     return data.user;
   };
-  const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  stage = "request-authentication";\n  const ip = req.headers.get("cf-connecting-ip" ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
   const clientKey = await hmacHex(ip, pepper);
 
   if (action === "login") {
@@ -58,13 +58,13 @@ Deno.serve(async (req) => {
     if (!validPin(pin)) return json({ error: "PIN si sahihi. Tumia tarakimu 8 hadi 12." }, 400);
     const { data: limit } = await admin.from("secretary_pin_login_attempts").select("*").eq("client_key", clientKey).maybeSingle();
     if (limit?.locked_until && new Date(limit.locked_until).getTime() > Date.now()) return json({ error: "Umejaribu mara nyingi. Subiri dakika 15 kisha ujaribu tena." }, 429);
-    const lookup = await hmacHex(pin, pepper);
+    const lookup = await hmacHex(password as string, pepper);
     const { data: credential } = await admin.from("secretary_pin_credentials").select("id,user_id,school_id,branch_id,display_name,pin_hash,pin_salt,failed_attempts,locked_until").eq("pin_lookup_hash", lookup).maybeSingle();
     if (!credential || (credential.locked_until && new Date(credential.locked_until).getTime() > Date.now())) {
       const recent = !!limit && Date.now() - new Date(limit.window_started_at).getTime() < 15 * 60 * 1000;
       const attempts = recent ? limit.failed_attempts + 1 : 1;
-      await admin.from("secretary_pin_login_attempts").upsert({ client_key: clientKey, failed_attempts: attempts, window_started_at: recent ? limit.window_started_at : new Date().toISOString(), locked_until: attempts >= 10 ? new Date(Date.now() + 15 * 60 * 1000).toISOString() : null, updated_at: new Date().toISOString() });
-      return json({ error: "PIN si sahihi au akaunti haipo." }, 401);
+      await admin.from("secretary_pin_login_attempts").upsert({ client_key: clientKey, failed_attempts: attempts, window_started_at: recent ? limit.window_started_at : new Date().toISOString(), locked_until: attempts >= 5 ? new Date(Date.now() + 15 * 60 * 1000).toISOString() : null, updated_at: new Date().toISOString() });
+      return json({ error: "Password si sahihi au akaunti haipo." }, 401);
     }
     const matches = await verifyPin(pin, credential.pin_salt, credential.pin_hash);
     if (!matches) {
@@ -115,7 +115,7 @@ Deno.serve(async (req) => {
     const { data: branch } = await admin.from("branches").select("id").eq("id", branchId).eq("school_id", schoolId).maybeSingle();
     if (!branch) return json({ error: "Kampasi haipo kwenye shule hii." }, 400);
     const { data: duplicate } = await admin.from("secretary_pin_credentials").select("id").eq("pin_lookup_hash", lookup).maybeSingle();
-    if (duplicate) return json({ error: "PIN hii tayari inatumika. Chagua PIN nyingine ya kipekee." }, 409);
+    if (duplicate) return json({ error: "Password hii tayari inatumika. Chagua password nyingine ya kipekee." }, 409);
     const syntheticId = crypto.randomUUID();
     const email = `secretary-${syntheticId}@pin.shulehub.invalid`;
     const randomPassword = `${crypto.randomUUID()}-${crypto.randomUUID()}!`;
@@ -135,8 +135,8 @@ Deno.serve(async (req) => {
     if (credentialError) {
       await admin.from("memberships").delete().eq("user_id", userId).eq("school_id", schoolId);
       await admin.auth.admin.deleteUser(userId);
-      if (credentialError.code === "23505") return json({ error: "PIN hii tayari inatumika. Chagua PIN nyingine." }, 409);
-      return json({ error: "Imeshindikana kuhifadhi PIN ya akaunti." }, 500);
+      if (credentialError.code === "23505") return json({ error: "Password hii tayari inatumika. Chagua password nyingine." }, 409);
+      return json({ error: "Imeshindikana kuhifadhi password ya akaunti." }, 500);
     }
     const { data: saved } = await admin.from("secretary_pin_credentials").select("id").eq("user_id", userId).single();
     return json({ success: true, account: { id: saved?.id, display_name: name, branch_id: branchId } }, 201);
@@ -148,7 +148,7 @@ Deno.serve(async (req) => {
     if (!credential) return json({ error: "Akaunti ya Secretary haipatikani." }, 404);
     const { error } = await admin.from("secretary_pin_credentials").update({ pin_lookup_hash: lookup, pin_hash: hash, pin_salt: salt, failed_attempts: 0, locked_until: null, updated_at: new Date().toISOString() }).eq("id", credentialId);
     if (error?.code === "23505") return json({ error: "PIN hii tayari inatumika. Chagua PIN nyingine." }, 409);
-    if (error) return json({ error: "Imeshindikana kubadilisha PIN." }, 500);
+    if (error) return json({ error: "Imeshindikana kubadilisha password." }, 500);
     return json({ success: true });
   }
   return json({ error: "Unknown action." }, 400);
