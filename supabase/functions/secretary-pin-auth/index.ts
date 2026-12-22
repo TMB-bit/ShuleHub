@@ -54,7 +54,8 @@ Deno.serve(async (req) => {
     if (membershipError || !membership) throw new Error("Active school-owner permission is required.");
     return data.user;
   };
-  stage = "request-authentication";\n  const ip = req.headers.get("cf-connecting-ip" ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  stage = "request-authentication";
+  const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
   const clientKey = await hmacHex(ip, pepper);
 
   if (action === "login") {
@@ -70,13 +71,13 @@ Deno.serve(async (req) => {
       await admin.from("secretary_pin_login_attempts").upsert({ client_key: clientKey, failed_attempts: attempts, window_started_at: recent ? limit.window_started_at : new Date().toISOString(), locked_until: attempts >= 5 ? new Date(Date.now() + 15 * 60 * 1000).toISOString() : null, updated_at: new Date().toISOString() });
       return json({ error: "Password si sahihi au akaunti haipo." }, 401);
     }
-    const matches = await verifyPin(pin, credential.pin_salt, credential.pin_hash);
+    const matches = await verifyPin(password as string, credential.pin_salt, credential.pin_hash);
     if (!matches) {
       const attempts = credential.failed_attempts + 1;
       await admin.from("secretary_pin_credentials").update({ failed_attempts: attempts, locked_until: attempts >= 5 ? new Date(Date.now() + 15 * 60 * 1000).toISOString() : null }).eq("id", credential.id);
       const recent = !!limit && Date.now() - new Date(limit.window_started_at).getTime() < 15 * 60 * 1000;
       const ipAttempts = recent ? limit.failed_attempts + 1 : 1;
-      await admin.from("secretary_pin_login_attempts").upsert({ client_key: clientKey, failed_attempts: ipAttempts, window_started_at: recent ? limit.window_started_at : new Date().toISOString(), locked_until: ipAttempts >= 10 ? new Date(Date.now() + 15 * 60 * 1000).toISOString() : null, updated_at: new Date().toISOString() });
+      await admin.from("secretary_pin_login_attempts").upsert({ client_key: clientKey, failed_attempts: ipAttempts, window_started_at: recent ? limit.window_started_at : new Date().toISOString(), locked_until: ipAttempts >= 5 ? new Date(Date.now() + 15 * 60 * 1000).toISOString() : null, updated_at: new Date().toISOString() });
       return json({ error: "Password si sahihi au akaunti haipo." }, 401);
     }
     const { data: authUser, error: authUserError } = await admin.auth.admin.getUserById(credential.user_id);
@@ -86,7 +87,7 @@ Deno.serve(async (req) => {
     if (linkError || !tokenHash) return json({ error: "Imeshindikana kuanzisha session. Jaribu tena." }, 500);
     const publicClient = createClient(url, anonKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: verified, error: verifyError } = await publicClient.auth.verifyOtp({ token_hash: tokenHash, type: "magiclink" });
-    if (verifyError || !verified.session) return json({ error: "Imeshindikana kuthibitisha PIN. Jaribu tena." }, 401);
+    if (verifyError || !verified.session) return json({ error: "Imeshindikana kuthibitisha password. Jaribu tena." }, 401);
     await admin.from("secretary_pin_credentials").update({ failed_attempts: 0, locked_until: null }).eq("id", credential.id);
     await admin.from("secretary_pin_login_attempts").delete().eq("client_key", clientKey);
     return json({ session: verified.session, display_name: credential.display_name });
