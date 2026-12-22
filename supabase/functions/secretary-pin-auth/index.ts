@@ -124,7 +124,7 @@ Deno.serve(async (req) => {
     if (duplicate) return json({ error: "Password hii tayari inatumika. Chagua password nyingine ya kipekee." }, 409);
     const syntheticId = crypto.randomUUID();
     const email = `secretary-${syntheticId}@pin.shulehub.invalid`;
-    const randomPassword = `${crypto.randomUUID()}-${crypto.randomUUID()}!`;
+    const randomPassword = `${crypto.randomUUID()}!`; // Keep the internal Supabase Auth password below its 72-character limit.
     const { data: created, error: createError } = await admin.auth.admin.createUser({
       email, password: randomPassword, email_confirm: true,
       user_metadata: { full_name: name, login_method: "secretary_pin" },
