@@ -8,7 +8,8 @@ import './App.css'
 type R = Record<string, any>
 type Page = 'dashboard'|'sites'|'branches'|'students'|'teachers'|'classes'|'subjects'|'attendance'|'exams'|'results'|'timetable'|'team'|'settings'
 const nav:{id:Page;label:string;icon:ReactNode;group:string}[]=[
-{id:'dashboard',label:'Muhtasari',icon:<LayoutDashboard size={18}/>,group:'KUU'},\n{id:'sites',label:'Tovuti ya shule',icon:<ArrowUpRight size={18}/>,group:'KUU'},
+{id:'dashboard',label:'Muhtasari',icon:<LayoutDashboard size={18}/>,group:'KUU'},
+{id:'sites',label:'Tovuti ya shule',icon:<ArrowUpRight size={18}/>,group:'KUU'},
 {id:'branches',label:'Kampasi na matawi',icon:<Building2 size={18}/>,group:'SHULE'},
 {id:'students',label:'Wanafunzi',icon:<GraduationCap size={18}/>,group:'SHULE'},
 {id:'teachers',label:'Walimu',icon:<Users size={18}/>,group:'SHULE'},
