@@ -15,19 +15,6 @@ const nav:{id:Page;label:string;icon:ReactNode;group:string}[]=[
 {id:'subjects',label:'Masomo ya shule',icon:<BookOpen size={18}/>,group:'SHULE'},
 {id:'team',label:'Akaunti za Secretary',icon:<UserPlus size={18}/>,group:'MFUMO'},
 {id:'settings',label:'Taarifa za shule',icon:<Settings size={18}/>,group:'MFUMO'}]
-{id:'dashboard',label:'Muhtasari',icon:<LayoutDashboard size={18}/>,group:'KUU'},
-{id:'sites',label:'Tovuti ya shule',icon:<ArrowUpRight size={18}/>,group:'KUU'},
-{id:'branches',label:'Kampasi na matawi',icon:<Building2 size={18}/>,group:'SHULE'},
-{id:'students',label:'Wanafunzi',icon:<GraduationCap size={18}/>,group:'SHULE'},
-{id:'teachers',label:'Walimu',icon:<Users size={18}/>,group:'SHULE'},
-{id:'classes',label:'Madarasa',icon:<School size={18}/>,group:'MASOMO'},
-{id:'subjects',label:'Masomo',icon:<BookOpen size={18}/>,group:'MASOMO'},
-{id:'attendance',label:'Mahudhurio',icon:<ClipboardList size={18}/>,group:'MASOMO'},
-{id:'exams',label:'Mitihani',icon:<FileBarChart size={18}/>,group:'MASOMO'},
-{id:'results',label:'Matokeo',icon:<FileBarChart size={18}/>,group:'MASOMO'},
-{id:'timetable',label:'Ratiba',icon:<CalendarDays size={18}/>,group:'MASOMO'},
-{id:'team',label:'Akaunti za Secretary',icon:<UserPlus size={18}/>,group:'MFUMO'},
-{id:'settings',label:'Taarifa za shule',icon:<Settings size={18}/>,group:'MFUMO'}]
 const title:Record<Page,string>={dashboard:'Muhtasari',sites:'Tovuti ya shule',branches:'Kampasi na matawi',students:'Wanafunzi',teachers:'Walimu',classes:'Madarasa',subjects:'Masomo',attendance:'Mahudhurio',exams:'Mitihani',results:'Matokeo ya mitihani',timetable:'Ratiba ya masomo',team:'Akaunti za Secretary',settings:'Taarifa za shule'}
 const slug=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')
 const baseSlug=(s:string)=>slug(s).replace(/(?:-(?:primary|secondary|advanced|high|school|schools|o-level|a-level|ordinary-level))+$/g,'')||slug(s)
