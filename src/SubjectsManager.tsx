@@ -30,7 +30,7 @@ export default function SubjectsManager({ school, branchId }: { school: { id: st
   const [selected, setSelected] = useState<SchoolSubject[]>([])
   const [level, setLevel] = useState<Level>('primary')
   const [stream, setStream] = useState<Stream>('general')
-  const [choice, setChoice] = useState('')
+  const [subjectSearch, setSubjectSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -157,8 +157,10 @@ export default function SubjectsManager({ school, branchId }: { school: { id: st
     !selected.some(saved => saved.catalog_subject_id === item.id && saved.is_offered)
   )
 
-  const addSubject = async () => {
-    const item = choices.find(subject => subject.id === choice)
+  const filteredChoices = choices.filter(item => `${item.name} ${item.learning_area ?? ''} ${item.code ?? ''}`.toLocaleLowerCase('sw').includes(subjectSearch.trim().toLocaleLowerCase('sw')))
+
+  const addSubject = async (itemId: string) => {
+    const item = choices.find(subject => subject.id === itemId)
     if (!item || !branchId) return
     setSaving(true)
     setError('')
@@ -181,7 +183,7 @@ export default function SubjectsManager({ school, branchId }: { school: { id: st
             is_offered: true,
           })
       if (result.error) throw result.error
-      setChoice('')
+      setSubjectSearch('')
       setNotice('Somo limeongezwa kwenye masomo yanayofundishwa na shule.')
       await load()
     } catch (cause) {
@@ -224,12 +226,12 @@ export default function SubjectsManager({ school, branchId }: { school: { id: st
 
     <div className="sh-subject-controls">
       <label>Ngazi ya elimu
-        <span className="sh-subject-select"><GraduationCap size={17}/><select value={level} onChange={event => { setLevel(event.target.value as Level); setStream('general'); setChoice('') }}>
+        <span className="sh-subject-select"><GraduationCap size={17}/><select value={level} onChange={event => { setLevel(event.target.value as Level); setStream('general'); setSubjectSearch('') }}>
           {levels.map(value => <option key={value} value={value}>{levelLabels[value]}</option>)}
         </select><ChevronDown size={15}/></span>
       </label>
       {level === 'secondary' && <label>Aina ya mtaala
-        <span className="sh-subject-select"><BookOpen size={17}/><select value={stream} onChange={event => { setStream(event.target.value as Stream); setChoice('') }}>
+        <span className="sh-subject-select"><BookOpen size={17}/><select value={stream} onChange={event => { setStream(event.target.value as Stream); setSubjectSearch('') }}>
           <option value="general">{streamLabels.general}</option>
           <option value="vocational">{streamLabels.vocational}</option>
         </select><ChevronDown size={15}/></span>
@@ -260,14 +262,14 @@ export default function SubjectsManager({ school, branchId }: { school: { id: st
         <div className="sh-subject-section">
           <div className="sh-subject-section-title"><div><h3>Masomo ya hiari na ya masharti</h3><p>Ongeza masomo mengine ambayo shule yako inafundisha.</p></div><span className="sh-subject-pill">{optional.length} yamechaguliwa</span></div>
           <div className="sh-subject-add">
-            <label htmlFor="sh-subject-choice">Chagua somo kutoka kwenye orodha ya Supabase</label>
-            <div className="sh-subject-add-row">
-              <select id="sh-subject-choice" value={choice} onChange={event => setChoice(event.target.value)}>
-                <option value="">Chagua somo…</option>
-                {choices.map(item => <option key={item.id} value={item.id}>{item.name} · {requirementLabels[item.requirement]}{item.subject_kind === 'vocational_field' ? ' · Fani' : ''}</option>)}
-              </select>
-              <button type="button" onClick={() => void addSubject()} disabled={!choice || saving}><Plus size={16}/> Ongeza somo</button>
-            </div>
+            <label htmlFor="sh-subject-search">Tafuta kwenye orodha kamili ya masomo ya mtaala wa TIE (Supabase)</label>
+            <input id="sh-subject-search" type="search" value={subjectSearch} onChange={event => setSubjectSearch(event.target.value)} placeholder="Andika jina la somo, eneo au code…" />
+            <div className="sh-subject-catalog-meta">{choices.length} masomo yanapatikana kuchaguliwa · {currentCatalog.length} jumla kwenye mtaala huu</div>
+            {filteredChoices.length ? <div className="sh-subject-grid sh-subject-catalog-grid">{filteredChoices.map(item => <div className="sh-subject-card" key={item.id}>
+              <span className="sh-subject-card-icon optional"><BookOpen size={16}/></span>
+              <div><b>{item.name}</b><small>{item.learning_area ?? 'Somo la mtaala'} · {requirementLabels[item.requirement] ?? 'Hiari'}</small></div>
+              <button type="button" className="sh-subject-catalog-add" onClick={() => void addSubject(item.id)} disabled={saving}><Plus size={15}/> Ongeza</button>
+            </div>)}</div> : <div className="sh-subject-empty">{subjectSearch ? 'Hakuna somo linalolingana na utafutaji wako.' : 'Masomo yote ya kundi hili tayari yamechaguliwa.'}</div>}
           </div>
           {optional.length ? <div className="sh-subject-grid">{optional.map(saved => {
             const source = sourceFor(saved)
