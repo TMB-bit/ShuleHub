@@ -125,8 +125,13 @@ Deno.serve(async (req: Request) => {
     const accountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID")!;
     const project = Deno.env.get("CLOUDFLARE_PAGES_PROJECT") || "shulehub-website";
     const pagesPath = `/accounts/${accountId}/pages/projects/${encodeURIComponent(project)}/domains`;
-    const existingPagesResponse = await cloudflareRequest(pagesPath, "GET");
-    const existingPages = existingPagesResponse.result ?? [];
+    const existingPages: Array<{ id?: string; name?: string }> = [];
+    let totalPages = 1;
+    for (let page = 1; page <= totalPages && page <= 4; page++) {
+      const pageResponse = await cloudflareRequest(`${pagesPath}?page=${page}&per_page=25`, "GET");
+      existingPages.push(...(pageResponse.result ?? []));
+      totalPages = Number(pageResponse.result_info?.total_pages ?? 1);
+    }
     const results = [];
 
     for (const level of selectedLevels) {
