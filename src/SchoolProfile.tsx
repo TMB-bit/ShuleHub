@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { supabase } from './lib/supabase'
+import './SchoolProfile.css'
 
 type Row = Record<string, any>
 type Props = { school: Row; role: string; branches: Row[]; refresh: () => void }
