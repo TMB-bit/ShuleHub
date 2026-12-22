@@ -83,6 +83,7 @@ Deno.serve(async (req: Request) => {
 
   const service = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   let schoolId = "";
+  let stage = "request_body";
   try {
     const body = await req.json();
     schoolId = String(body?.school_id ?? "");
