@@ -117,11 +117,16 @@ Deno.serve(async (req: Request) => {
     const domainRowId = domainRow.id;
 
     stage = "dnshe_list_subdomains";
+    // Use the documented search filter only. Some DNSHE deployments do not
+    // support the optional rootdomain filter consistently across API versions.
     const dnsheList = await dnsheRequest("subdomains", "list", "GET", undefined, {
-      rootdomain: "us.ci", search: "shulehub", per_page: "500", page: "1",
+      search: "shulehub.us.ci", per_page: "500", page: "1",
     });
-    const dnsheDomain = (dnsheList.subdomains ?? []).find((x: { full_domain?: string; status?: string }) =>
-      String(x.full_domain ?? "").toLowerCase() === "shulehub.us.ci" && x.status === "active");
+    const dnsheSubdomains = Array.isArray(dnsheList.subdomains) ? dnsheList.subdomains : [];
+    const dnsheDomain = dnsheSubdomains.find((x: { full_domain?: string; subdomain?: string; rootdomain?: string; status?: string }) => {
+      const fullDomain = String(x.full_domain ?? (x.subdomain && x.rootdomain ? `${x.subdomain}.${x.rootdomain}` : "")).toLowerCase();
+      return fullDomain === "shulehub.us.ci" && String(x.status ?? "").toLowerCase() === "active";
+    });
     if (!dnsheDomain?.id) throw new Error("DNSHE API haijaona subdomain hai ya API haina ruhusa ya kuisimamia: shulehub.us.ci.");
 
     stage = "dnshe_list_records";
