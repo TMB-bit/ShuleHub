@@ -801,34 +801,100 @@ export type Database = {
           },
         ]
       }
+      curriculum_subjects: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          is_active: boolean
+          learning_area: string
+          level: Database["public"]["Enums"]["education_level"]
+          name: string
+          requirement: string
+          curriculum_year: number
+          sort_order: number
+          source_url: string
+          stream: string
+          subject_kind: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          learning_area: string
+          level: Database["public"]["Enums"]["education_level"]
+          name: string
+          requirement: string
+          curriculum_year?: number
+          sort_order?: number
+          source_url: string
+          stream?: string
+          subject_kind?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          learning_area?: string
+          level?: Database["public"]["Enums"]["education_level"]
+          name?: string
+          requirement?: string
+          curriculum_year?: number
+          sort_order?: number
+          source_url?: string
+          stream?: string
+          subject_kind?: string
+        }
+        Relationships: []
+      }
       subjects: {
         Row: {
           branch_id: string
+          catalog_subject_id: string | null
           code: string | null
           created_at: string
           id: string
+          is_compulsory: boolean
+          is_offered: boolean
+          learning_area: string | null
           level: Database["public"]["Enums"]["education_level"]
           name: string
           school_id: string
+          stream: string
+          subject_kind: string
         }
         ComputedFields: never
         Insert: {
           branch_id: string
+          catalog_subject_id?: string | null
           code?: string | null
           created_at?: string
           id?: string
+          is_compulsory?: boolean
+          is_offered?: boolean
+          learning_area?: string | null
           level: Database["public"]["Enums"]["education_level"]
           name: string
           school_id: string
+          stream?: string
+          subject_kind?: string
         }
         Update: {
           branch_id?: string
+          catalog_subject_id?: string | null
           code?: string | null
           created_at?: string
           id?: string
+          is_compulsory?: boolean
+          is_offered?: boolean
+          learning_area?: string | null
           level?: Database["public"]["Enums"]["education_level"]
           name?: string
           school_id?: string
+          stream?: string
+          subject_kind?: string
         }
         Relationships: [
           {
@@ -843,6 +909,13 @@ export type Database = {
             columns: ["school_id"]
             isOneToOne: false
             referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subjects_catalog_subject_id_fkey"
+            columns: ["catalog_subject_id"]
+            isOneToOne: false
+            referencedRelation: "curriculum_subjects"
             referencedColumns: ["id"]
           },
         ]
