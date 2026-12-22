@@ -157,7 +157,7 @@ function Dashboard({school,branches,branchId,go}:{school:R;branches:R[];branchId
      <button onClick={()=>go('settings')}><Settings/><span><b>Taarifa za shule</b><small>Jaza dira, dhamira, mawasiliano na historia.</small></span><ArrowUpRight/></button>
      <button onClick={()=>go('subjects')}><BookOpen/><span><b>Masomo ya shule</b><small>Chagua masomo yanayofundishwa kwa kila ngazi.</small></span><ArrowUpRight/></button>
      <button onClick={()=>go('branches')}><Building2/><span><b>Kampasi na ngazi</b><small>Simamia matawi na ngazi za elimu.</small></span><ArrowUpRight/></button>
-     <button onClick={()=>go('sites')}><Globe/><span><b>Tovuti ya shule</b><small>Angalia anwani na hali ya tovuti yako.</small></span><ArrowUpRight/></button>
+     <button onClick={()=>go('sites')}><ArrowUpRight/><span><b>Tovuti ya shule</b><small>Angalia anwani na hali ya tovuti yako.</small></span><ArrowUpRight/></button>
      <button onClick={()=>go('team')}><UserPlus/><span><b>Akaunti za Secretary</b><small>Alika na simamia wasaidizi wa shule.</small></span><ArrowUpRight/></button>
     </div>
    </section>
