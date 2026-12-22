@@ -14,7 +14,6 @@ const labels: Record<string,string> = {
  postal_address:'Sanduku la posta', region:'Mkoa', district:'Wilaya', website_url:'Tovuti nyingine ya shule',
  facebook_url:'Facebook page', instagram_url:'Instagram', youtube_url:'YouTube channel'
 }
-const longFields = new Set(['about','vision','mission'])
 const types: Record<string,string> = {contact_email:'email',contact_phone:'tel',whatsapp_phone:'tel',website_url:'url',facebook_url:'url',instagram_url:'url',youtube_url:'url',founded_year:'number'}
 export default function SchoolProfile({school,role,branches,refresh}:Props) {
  const [form,setForm] = useState<Row>({})
