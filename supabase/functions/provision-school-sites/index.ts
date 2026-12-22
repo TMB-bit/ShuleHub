@@ -122,12 +122,37 @@ Deno.serve(async (req: Request) => {
     const dnsheList = await dnsheRequest("subdomains", "list", "GET", undefined, {
       search: "shulehub.us.ci", per_page: "500", page: "1",
     });
-    const dnsheSubdomains = Array.isArray(dnsheList.subdomains) ? dnsheList.subdomains : [];
-    const dnsheDomain = dnsheSubdomains.find((x: { full_domain?: string; subdomain?: string; rootdomain?: string; status?: string }) => {
+    // DNSHE API deployments may wrap list results differently. Normalize
+    // supported response shapes before deciding that the parent domain is absent.
+    const listCandidates = [
+      dnsheList.subdomains,
+      dnsheList.data?.subdomains,
+      dnsheList.result?.subdomains,
+      dnsheList.data,
+      dnsheList.result,
+      dnsheList.items,
+    ];
+    const dnsheSubdomains = listCandidates.find((value) => Array.isArray(value)) ?? [];
+    const dnsheDomain = dnsheSubdomains.find((x: { id?: string | number; full_domain?: string; subdomain?: string; rootdomain?: string; status?: string }) => {
       const fullDomain = String(x.full_domain ?? (x.subdomain && x.rootdomain ? `${x.subdomain}.${x.rootdomain}` : "")).toLowerCase();
       return fullDomain === "shulehub.us.ci" && String(x.status ?? "").toLowerCase() === "active";
     });
-    if (!dnsheDomain?.id) throw new Error("DNSHE API haijaona subdomain hai ya API haina ruhusa ya kuisimamia: shulehub.us.ci.");
+    if (!dnsheDomain?.id) {
+      const candidates = dnsheSubdomains.slice(0, 12).map((x: { id?: string | number; full_domain?: string; subdomain?: string; rootdomain?: string; status?: string }) => ({
+        id: x.id ?? null,
+        domain: x.full_domain ?? (x.subdomain && x.rootdomain ? `${x.subdomain}.${x.rootdomain}` : null),
+        status: x.status ?? null,
+      }));
+      const diagnostic = {
+        code: "DNSHE_PARENT_DOMAIN_NOT_VISIBLE",
+        response_keys: Object.keys(dnsheList ?? {}),
+        array_count: dnsheSubdomains.length,
+        candidates,
+        expected_domain: "shulehub.us.ci",
+      };
+      console.error("DNSHE subdomain list diagnostic", diagnostic);
+      throw new Error(`DNSHE haijarudisha parent domain hai. Uchunguzi: ${JSON.stringify(diagnostic)}`);
+    }
 
     stage = "dnshe_list_records";
     const dnsRecordsResponse = await dnsheRequest("dns_records", "list", "GET", undefined, {
