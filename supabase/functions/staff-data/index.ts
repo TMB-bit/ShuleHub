@@ -1,0 +1,143 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-staff-token, x-rest-path, prefer, accept, range",
+  "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS, HEAD",
+};
+const encoder = new TextEncoder();
+const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+async function digest(value: string) {
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value))));
+}
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+});
+
+const READ_TABLES = new Set([
+  "schools", "branches", "branch_levels", "school_domains", "students", "teachers", "classes",
+  "subjects", "teacher_subjects", "attendance", "exams", "exam_results", "timetable_entries",
+]);
+const SECRETARY_WRITE = new Set([
+  "branches", "students", "teachers", "classes", "subjects", "teacher_subjects", "attendance",
+  "exams", "exam_results", "timetable_entries",
+]);
+const TEACHER_WRITE = new Set(["attendance", "exam_results"]);
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const url = Deno.env.get("SUPABASE_URL");
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !service) return json({ error: "Data service is not configured." }, 500);
+  const token = req.headers.get("x-staff-token") ?? "";
+  if (!token || token.length < 30 || token.length > 200) return json({ error: "Staff session is required." }, 401);
+
+  const admin = createClient(url, service, { auth: { autoRefreshToken: false, persistSession: false } });
+  const { data: session } = await admin.from("staff_sessions")
+    .select("id,staff_id,expires_at,revoked_at,staff_accounts(id,owner_user_id,school_id,branch_id,role,teacher_id,status)")
+    .eq("token_hash", await digest(token)).is("revoked_at", null)
+    .gt("expires_at", new Date().toISOString()).maybeSingle();
+  const staff = session?.staff_accounts as any;
+  if (!session || !staff || staff.status !== "active") return json({ error: "Session imeisha muda au imefutwa. Ingia tena." }, 401);
+
+  const rawPath = req.headers.get("x-rest-path") ?? "";
+  if (!rawPath.startsWith("/rest/v1/") || rawPath.includes("..") || rawPath.includes("/rpc/")) {
+    return json({ error: "Endpoint hairuhusiwi." }, 400);
+  }
+  const [resource, queryString = ""] = rawPath.slice("/rest/v1/".length).split("?", 2);
+  if (!/^[a-z_][a-z0-9_]*$/i.test(resource) || !READ_TABLES.has(resource)) {
+    return json({ error: "Taarifa hii haipatikani kupitia akaunti ya staff." }, 403);
+  }
+  const method = req.method.toUpperCase();
+  if (!["GET", "HEAD", "POST", "PATCH", "DELETE"].includes(method)) return json({ error: "Method hairuhusiwi." }, 405);
+  if (method !== "GET" && method !== "HEAD") {
+    const allowed = staff.role === "teacher" ? TEACHER_WRITE.has(resource) : SECRETARY_WRITE.has(resource);
+    if (!allowed) return json({ error: "Huna ruhusa ya kubadilisha taarifa hii." }, 403);
+  }
+
+  const params = new URLSearchParams(queryString);
+  if (resource === "schools") {
+    params.set("id", "eq." + staff.school_id);
+  } else if (resource === "branches") {
+    params.set("id", "eq." + staff.branch_id);
+  } else if (resource === "branch_levels" || resource === "school_domains") {
+    params.set("school_id", "eq." + staff.school_id);
+  } else {
+    params.set("school_id", "eq." + staff.school_id);
+    params.set("branch_id", "eq." + staff.branch_id);
+  }
+  if (staff.role === "teacher") {
+    if (resource === "teachers") params.set("id", "eq." + staff.teacher_id);
+    if (resource === "teacher_subjects") params.set("teacher_id", "eq." + staff.teacher_id);
+  }
+
+  let body: string | undefined;
+  if (method === "POST" || method === "PATCH") {
+    const text = await req.text();
+    if (text.length > 1_000_000) return json({ error: "Taarifa ni kubwa mno." }, 413);
+    try {
+      const parsed = JSON.parse(text);
+      const normalize = (row: any) => {
+        if (!row || typeof row !== "object" || Array.isArray(row)) throw new Error("Invalid row.");
+        if (row.school_id && row.school_id !== staff.school_id) throw new Error("School scope mismatch.");
+        if (row.branch_id && row.branch_id !== staff.branch_id) throw new Error("Branch scope mismatch.");
+        row.school_id = staff.school_id;
+        if (resource !== "schools" && resource !== "branch_levels" && resource !== "school_domains") row.branch_id = staff.branch_id;
+        if (resource === "attendance") {
+          row.marked_by = staff.owner_user_id;
+          row.marked_by_staff_id = staff.id;
+        }
+        if (resource === "exam_results") {
+          row.entered_by = staff.owner_user_id;
+          row.entered_by_staff_id = staff.id;
+        }
+        return row;
+      };
+      if (method === "POST") body = JSON.stringify(Array.isArray(parsed) ? parsed.map(normalize) : normalize(parsed));
+      else {
+        if (parsed.school_id && parsed.school_id !== staff.school_id) throw new Error("School scope mismatch.");
+        if (parsed.branch_id && parsed.branch_id !== staff.branch_id) throw new Error("Branch scope mismatch.");
+        delete parsed.school_id;
+        delete parsed.branch_id;
+        if (resource === "attendance") {
+          parsed.marked_by = staff.owner_user_id;
+          parsed.marked_by_staff_id = staff.id;
+        }
+        if (resource === "exam_results") {
+          parsed.entered_by = staff.owner_user_id;
+          parsed.entered_by_staff_id = staff.id;
+        }
+        body = JSON.stringify(parsed);
+      }
+    } catch (error) {
+      return json({ error: error instanceof Error ? error.message : "Taarifa si sahihi." }, 400);
+    }
+  }
+
+  const target = new URL(`${url}/rest/v1/${resource}`);
+  target.search = params.toString();
+  const headers = new Headers({
+    apikey: service,
+    Authorization: `Bearer ${service}`,
+    "Accept-Profile": "public",
+    "Content-Profile": "public",
+  });
+  for (const name of ["accept", "content-type", "prefer", "range"]) {
+    const value = req.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  if (body !== undefined && !headers.has("content-type")) headers.set("content-type", "application/json");
+  try {
+    await admin.from("staff_sessions").update({ last_seen_at: new Date().toISOString() }).eq("id", session.id);
+    const upstream = await fetch(target, { method, headers, body });
+    const responseHeaders = new Headers(cors);
+    for (const name of ["content-type", "content-range", "preference-applied"]) {
+      const value = upstream.headers.get(name);
+      if (value) responseHeaders.set(name, value);
+    }
+    responseHeaders.set("Cache-Control", "no-store");
+    return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
+  } catch {
+    return json({ error: "Imeshindikana kuwasiliana na data service." }, 502);
+  }
+});
