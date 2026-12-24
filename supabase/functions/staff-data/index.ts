@@ -16,7 +16,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 const READ_TABLES = new Set([
   "schools", "branches", "branch_levels", "school_domains", "students", "teachers", "classes",
-  "subjects", "teacher_subjects", "attendance", "exams", "exam_results", "timetable_entries",
+  "subjects", "teacher_subjects", "student_enrollments", "attendance", "exams", "exam_results", "timetable_entries",
 ]);
 const SECRETARY_WRITE = new Set([
   "branches", "students", "teachers", "classes", "subjects", "teacher_subjects", "attendance",
@@ -71,6 +71,21 @@ Deno.serve(async (req) => {
     params.set("branch_id", "eq." + staff.branch_id);
   }
   if (staff.role === "teacher") {
+    const { data: teacherAssignments } = await admin.from("teacher_subjects").select("class_id,subject_id")
+      .eq("teacher_id", staff.teacher_id).eq("school_id", staff.school_id).eq("branch_id", staff.branch_id);
+    const classIds = [...new Set((teacherAssignments ?? []).map((item: any) => item.class_id).filter(Boolean))];
+    const subjectIds = [...new Set((teacherAssignments ?? []).map((item: any) => item.subject_id).filter(Boolean))];
+    if (resource === "classes") params.set("id", classIds.length ? "in.(" + classIds.join(",") + ")" : "eq.00000000-0000-0000-0000-000000000000");
+    if (resource === "subjects") params.set("id", subjectIds.length ? "in.(" + subjectIds.join(",") + ")" : "eq.00000000-0000-0000-0000-000000000000");
+    if (resource === "student_enrollments" || resource === "students") {
+      const { data: enrollments } = classIds.length
+        ? await admin.from("student_enrollments").select("student_id").eq("school_id", staff.school_id)
+          .eq("branch_id", staff.branch_id).in("class_id", classIds).eq("status", "active")
+        : { data: [] };
+      const studentIds = [...new Set((enrollments ?? []).map((item: any) => item.student_id).filter(Boolean))];
+      if (resource === "student_enrollments") params.set("class_id", classIds.length ? "in.(" + classIds.join(",") + ")" : "eq.00000000-0000-0000-0000-000000000000");
+      if (resource === "students") params.set("id", studentIds.length ? "in.(" + studentIds.join(",") + ")" : "eq.00000000-0000-0000-0000-000000000000");
+    }
     if (resource === "teachers") params.set("id", "eq." + staff.teacher_id);
     if (resource === "teacher_subjects") params.set("teacher_id", "eq." + staff.teacher_id);
     if (resource === "timetable_entries") params.set("teacher_id", "eq." + staff.teacher_id);
@@ -104,14 +119,16 @@ Deno.serve(async (req) => {
         const rows = (Array.isArray(parsed) ? parsed : [parsed]).map(normalize);
         if (staff.role === "teacher" && resource === "exam_results") {
           for (const row of rows) {
-            const { data: assignment } = await admin.from("teacher_subjects").select("id")
+            const { data: enrollment } = await admin.from("student_enrollments").select("class_id")
+              .eq("student_id", row.student_id).eq("school_id", staff.school_id)
+              .eq("branch_id", staff.branch_id).eq("status", "active").maybeSingle();
+            const { data: assignment } = enrollment ? await admin.from("teacher_subjects").select("id")
               .eq("teacher_id", staff.teacher_id).eq("school_id", staff.school_id)
-              .eq("branch_id", staff.branch_id).eq("subject_id", row.subject_id).maybeSingle();
+              .eq("branch_id", staff.branch_id).eq("class_id", enrollment.class_id)
+              .eq("subject_id", row.subject_id).maybeSingle() : { data: null };
             const { data: exam } = await admin.from("exams").select("id").eq("id", row.exam_id)
               .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle();
-            const { data: student } = await admin.from("students").select("id").eq("id", row.student_id)
-              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle();
-            if (!assignment || !exam || !student) throw new Error("Mtihani, mwanafunzi au somo halipo kwenye ruhusa zako.");
+            if (!assignment || !exam || !enrollment) throw new Error("Mtihani, mwanafunzi au somo halipo kwenye majukumu yako.");
             const { data: existing } = await admin.from("exam_results").select("id,entered_by_staff_id")
               .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id)
               .eq("exam_id", row.exam_id).eq("student_id", row.student_id).eq("subject_id", row.subject_id).maybeSingle();
