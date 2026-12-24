@@ -38,6 +38,8 @@
 .sh-secretary-list{margin-top:22px;border-top:1px solid #edf1f5;padding-top:18px}
 .sh-secretary-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 2px;border-bottom:1px solid #edf1f5}
 .sh-secretary-row>div{display:grid;gap:5px}
+.sh-grid-fields{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media(max-width:520px){.sh-grid-fields{grid-template-columns:1fr}}
 .sh-secretary-row b{color:#28445f;font-size:12px}
 .sh-secretary-row small{color:#8293a3;font-size:10px}
 .sh-empty{color:#8393a3;font-size:12px;padding:12px 0}
