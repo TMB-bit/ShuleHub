@@ -14,8 +14,8 @@ type AuthPage = 'home' | 'register' | 'email-register' | 'login' | 'forgot'
 const copy = {
   sw: {
     login: 'Ingia', register: 'Jisajili', badge: 'MFUMO WA USIMAMIZI WA SHULE',
-    welcome: 'Karibu ShuleHub', headline: 'Usimamizi wa shule, kwa urahisi.',
-    description: 'Dhibiti shughuli muhimu za shule yako kupitia mfumo mmoja uliounganishwa.',
+    welcome: 'Karibu ShuleHub', headline: 'Msingi imara wa shule ya kisasa.',
+    description: 'ShuleHub inaweka msingi wa kidijitali unaoiwezesha shule yako kufanya kazi kwa mpangilio, urahisi na usalama.',
     registerSchool: 'Sajili Shule Yako', schoolManagement: 'Usimamizi wa Shule',
     academics: 'Taarifa za Kitaaluma', reports: 'Ripoti', security: 'Usalama',
     footer: 'Haki zote zimehifadhiwa.', chooseRegister: 'Chagua njia ya kujisajili',
@@ -34,8 +34,8 @@ const copy = {
   },
   en: {
     login: 'Login', register: 'Register', badge: 'SCHOOL MANAGEMENT PLATFORM',
-    welcome: 'Welcome to ShuleHub', headline: 'School management, made simple.',
-    description: "Manage your school's essential operations through one connected platform.",
+    welcome: 'Welcome to ShuleHub', headline: 'A stronger foundation for modern schools.',
+    description: 'ShuleHub provides a connected digital foundation designed to make your school experience clearer, simpler and more secure.',
     registerSchool: 'Register Your School', schoolManagement: 'School Management',
     academics: 'Academic Records', reports: 'Reports', security: 'Security',
     footer: 'All rights reserved.', chooseRegister: 'Choose how to register',
