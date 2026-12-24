@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowLeft, ArrowUpRight, BookOpen, ChartNoAxesCombined, GraduationCap, Languages, Mail, School, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, GraduationCap, Languages, Mail, School, ShieldCheck } from 'lucide-react'
 import './OverviewBase.css'
 import './OverviewHeader.css'
 import './OverviewHero.css'
@@ -140,11 +140,10 @@ export default function Overview({ onSignIn, onEmailAuth, onForgotPassword, busy
     )
   }
 
-  const features = [
-    { icon: School, title: t.schoolManagement, description: language === 'sw' ? 'Shughuli za shule katika mpangilio mmoja.' : 'School operations, clearly organized.' },
-    { icon: BookOpen, title: t.academics, description: language === 'sw' ? 'Taarifa za kitaaluma zilizopangwa vizuri.' : 'Academic information, neatly organized.' },
-    { icon: ChartNoAxesCombined, title: t.reports, description: language === 'sw' ? 'Pata muhtasari na taarifa za shule.' : 'Access school summaries and reports.' },
-    { icon: ShieldCheck, title: t.security, description: language === 'sw' ? 'Taarifa za shule zinalindwa.' : 'School information stays protected.' },
+  const principles = [
+    { icon: School, title: language === 'sw' ? 'Mfumo mmoja' : 'One platform', description: language === 'sw' ? 'Msingi wa kidijitali uliounganishwa kwa shule yako.' : 'A connected digital foundation for your school.' },
+    { icon: ShieldCheck, title: language === 'sw' ? 'Usalama kwanza' : 'Security first', description: language === 'sw' ? 'Ufikiaji wa mfumo umejengwa kwa kuzingatia usalama.' : 'System access is designed with security in mind.' },
+    { icon: GraduationCap, title: language === 'sw' ? 'Rahisi kutumia' : 'Simple to use', description: language === 'sw' ? 'Muonekano safi unaorahisisha kuanza kutumia.' : 'A clear experience that makes getting started simple.' },
   ]
 
   return (
@@ -164,22 +163,40 @@ export default function Overview({ onSignIn, onEmailAuth, onForgotPassword, busy
 
       <main id="mwanzo" className="sh-overview-main">
         <section className="sh-overview-hero">
-          <span className="sh-overview-badge">{t.badge}</span>
-          <div className="sh-overview-hero-mark"><GraduationCap size={35}/></div>
-          <h1>{t.welcome}</h1>
-          <h2>{t.headline}</h2>
-          <p>{t.description}</p>
-          <div className="sh-overview-hero-actions">
-            <button type="button" className="sh-overview-hero-primary" onClick={() => open('register')}>{t.registerSchool}<ArrowUpRight size={17}/></button>
-            <button type="button" className="sh-overview-hero-secondary" onClick={() => open('login')}>{t.login}</button>
+          <div className="sh-overview-hero-copy">
+            <span className="sh-overview-badge">{t.badge}</span>
+            <p className="sh-overview-kicker">{language === 'sw' ? 'KARIBU SHULEHUB' : 'WELCOME TO SHULEHUB'}</p>
+            <h1>{t.headline}</h1>
+            <p className="sh-overview-hero-description">{t.description}</p>
+            <div className="sh-overview-hero-actions">
+              <button type="button" className="sh-overview-hero-primary" onClick={() => open('register')}>{t.registerSchool}<ArrowUpRight size={17}/></button>
+              <button type="button" className="sh-overview-hero-secondary" onClick={() => open('login')}>{t.login}</button>
+            </div>
+            <div className="sh-overview-hero-note">
+              <span className="sh-overview-note-dot"/>{language === 'sw' ? 'Msingi mmoja wa kidijitali kwa shule yako' : 'One digital foundation for your school'}
+            </div>
+          </div>
+          <div className="sh-overview-hero-visual" aria-hidden="true">
+            <div className="sh-overview-orbit sh-overview-orbit-one"/>
+            <div className="sh-overview-orbit sh-overview-orbit-two"/>
+            <div className="sh-overview-visual-card">
+              <span className="sh-overview-visual-mark"><GraduationCap size={42}/></span>
+              <span className="sh-overview-visual-wordmark">ShuleHub</span>
+              <span className="sh-overview-visual-caption">{language === 'sw' ? 'CORE SYSTEM' : 'CORE SYSTEM'}</span>
+              <span className="sh-overview-visual-rule"/>
+              <span className="sh-overview-visual-subtitle">{language === 'sw' ? 'Teknolojia inayounganisha.' : 'Technology that connects.'}</span>
+            </div>
+            <span className="sh-overview-visual-spark sh-overview-spark-one"/>
+            <span className="sh-overview-visual-spark sh-overview-spark-two"/>
           </div>
         </section>
 
-        <section className="sh-overview-features" aria-label={language === 'sw' ? 'Vipengele vya ShuleHub' : 'ShuleHub features'}>
-          {features.map(({ icon: Icon, title, description }) => (
-            <article className="sh-overview-feature" key={title}>
-              <span className="sh-overview-feature-icon"><Icon size={23}/></span>
-              <h3>{title}</h3><p>{description}</p>
+        <section className="sh-overview-principles" aria-label={language === 'sw' ? 'Misingi ya ShuleHub' : 'ShuleHub principles'}>
+          {principles.map(({ icon: Icon, title, description }, index) => (
+            <article className="sh-overview-principle" key={title}>
+              <span className="sh-overview-principle-number">0{index + 1}</span>
+              <span className="sh-overview-principle-icon"><Icon size={21}/></span>
+              <h2>{title}</h2><p>{description}</p>
             </article>
           ))}
         </section>
