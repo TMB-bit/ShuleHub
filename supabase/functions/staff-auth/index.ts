@@ -114,7 +114,8 @@ Deno.serve(async (req) => {
       }
       return json({ error: "Password si sahihi au akaunti haipo." }, 401);
     }
-    if (body.portal_role && body.portal_role !== staff.role) return json({ error: 'Akaunti hii haihusiani na portal hii.' }, 403);\n    const token = randomToken();
+    if (body.portal_role && body.portal_role !== staff.role) return json({ error: 'Akaunti hii haihusiani na portal hii.' }, 403);
+    const token = randomToken();
     const expires = new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString();
     const { error: sessionError } = await admin.from("staff_sessions").insert({
       staff_id: staff.id, token_hash: await digest(token), expires_at: expires,
@@ -132,7 +133,8 @@ Deno.serve(async (req) => {
 
   if (action === "session") {
     const staff = await staffFromToken(req.headers.get("x-staff-token") ?? "");
-    if (!staff) return json({ error: "Session imeisha muda au imefutwa. Ingia tena." }, 401);\n    if (body.portal_role && body.portal_role !== staff.role) return json({ error: 'Akaunti hii haihusiani na portal hii.' }, 403);
+    if (!staff) return json({ error: "Session imeisha muda au imefutwa. Ingia tena." }, 401);
+    if (body.portal_role && body.portal_role !== staff.role) return json({ error: 'Akaunti hii haihusiani na portal hii.' }, 403);
     return json({ staff: {
       id: staff.id, owner_user_id: staff.owner_user_id, school_id: staff.school_id, branch_id: staff.branch_id,
       role: staff.role, teacher_id: staff.teacher_id, display_name: staff.display_name,
