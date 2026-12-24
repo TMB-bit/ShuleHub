@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
 
   const params = new URLSearchParams(queryString);
   const selected = params.get("select") ?? "*";
-  for (const match of selected.matchAll(/([a-z_][a-z0-9_]*)\\s*\\(/gi)) {
+  for (const match of selected.matchAll(/([a-z_][a-z0-9_]*)\s*\(/gi)) {
     if (!READ_TABLES.has(match[1].toLowerCase())) return json({ error: "Umeomba uhusiano wa jedwali usioruhusiwa." }, 403);
   }
   if (resource === "schools") {
