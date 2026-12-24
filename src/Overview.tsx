@@ -7,6 +7,7 @@ import './OverviewHero.css'
 import './OverviewFeatures.css'
 import './OverviewFooter.css'
 import './OverviewAuth.css'
+import Turnstile from './components/Turnstile'
 
 type Language = 'sw' | 'en'
 type AuthPage = 'home' | 'register' | 'email-register' | 'login' | 'forgot'
@@ -56,8 +57,8 @@ const copy = {
 
 type Props = {
   onSignIn: () => void
-  onEmailAuth: (email: string, password: string, createAccount: boolean) => Promise<void>
-  onForgotPassword: (email: string) => Promise<void>
+  onEmailAuth: (email: string, password: string, createAccount: boolean, captchaToken: string) => Promise<void>
+  onForgotPassword: (email: string, captchaToken: string) => Promise<void>
   busy: boolean
   error: string
 }
@@ -69,6 +70,8 @@ export default function Overview({ onSignIn, onEmailAuth, onForgotPassword, busy
   const [authPage, setAuthPage] = useState<AuthPage>('home')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [captchaToken, setCaptchaToken] = useState('')
+  const [captchaError, setCaptchaError] = useState('')
   const t = copy[language]
 
   useEffect(() => {
@@ -82,7 +85,10 @@ export default function Overview({ onSignIn, onEmailAuth, onForgotPassword, busy
   const toggleLanguage = () => setLanguage(value => value === 'sw' ? 'en' : 'sw')
   const submitEmail = (event: FormEvent, createAccount: boolean) => {
     event.preventDefault()
-    void onEmailAuth(email.trim(), password, createAccount)
+    if (!captchaToken) { setCaptchaError(language === 'sw' ? 'Thibitisha CAPTCHA kwanza.' : 'Complete the CAPTCHA first.'); return }
+    setCaptchaError('')
+    void onEmailAuth(email.trim(), password, createAccount, captchaToken)
+    setCaptchaToken('')
   }
 
   if (authPage !== 'home') {
@@ -96,10 +102,11 @@ export default function Overview({ onSignIn, onEmailAuth, onForgotPassword, busy
             </button>
           </div>
           <div className="sh-overview-auth-brand"><span><GraduationCap size={23}/></span><b>ShuleHub</b></div>
+          <Turnstile onToken={token => { setCaptchaToken(token); setCaptchaError('') }} />
           {authPage === 'register' && <>
             <span className="sh-overview-auth-eyebrow">SHULEHUB</span>
             <h1>{t.chooseRegister}</h1><p>{t.registerIntro}</p>
-            <button type="button" className="sh-overview-auth-option" onClick={onSignIn} disabled={busy}><b>G</b><span>{t.google}</span><ArrowUpRight size={17}/></button>
+            <button type="button" className="sh-overview-auth-option" onClick={() => { if (!captchaToken) { setCaptchaError(language === 'sw' ? 'Thibitisha CAPTCHA kwanza.' : 'Complete the CAPTCHA first.'); return } onSignIn() }} disabled={busy}><b>G</b><span>{t.google}</span><ArrowUpRight size={17}/></button>
             <div className="sh-overview-auth-divider">{t.or}</div>
             <button type="button" className="sh-overview-auth-option" onClick={() => open('email-register')} disabled={busy}><Mail size={19}/><span>{t.emailRegister}</span><ArrowUpRight size={17}/></button>
           </>}
@@ -128,13 +135,13 @@ export default function Overview({ onSignIn, onEmailAuth, onForgotPassword, busy
           </>}
           {authPage === 'forgot' && <>
             <span className="sh-overview-auth-eyebrow">SHULEHUB</span><h1>{t.forgotTitle}</h1><p>{t.forgotIntro}</p>
-            <form className="sh-overview-auth-form" onSubmit={event => { event.preventDefault(); void onForgotPassword(email.trim()) }}>
+            <form className="sh-overview-auth-form" onSubmit={event => { event.preventDefault(); void onForgotPassword(email.trim(), captchaToken); setCaptchaToken('') }}>
               <label>{t.email}<input type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder={t.emailPlaceholder}/></label>
               <button className="sh-overview-auth-submit" disabled={busy}>{busy ? t.working : t.sendReset}<ArrowUpRight size={17}/></button>
             </form>
             <button type="button" className="sh-overview-auth-text" onClick={() => open('login')}>{t.backLogin}</button>
           </>}
-          {error && <p className="sh-overview-auth-error" role="alert">{error}</p>}
+          {(captchaError || error) && <p className="sh-overview-auth-error" role="alert">{captchaError || error}</p>}
         </section>
       </div>
     )
