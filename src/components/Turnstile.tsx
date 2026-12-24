@@ -1,14 +1,16 @@
 import { useEffect, useRef } from 'react'
 
-type TurnstileApi = { render: (target: HTMLElement, options: { sitekey: string; callback: (token: string) => void; 'expired-callback'?: () => void; 'error-callback'?: () => void; theme?: 'light' | 'dark' }) => string; remove: (id: string) => void }
+type TurnstileApi = { render: (target: HTMLElement, options: { sitekey: string; callback: (token: string) => void; 'expired-callback'?: () => void; 'error-callback'?: () => void; theme?: 'light' | 'dark' }) => string; remove: (id: string) => void; reset: (id: string) => void }
 declare global { interface Window { turnstile?: TurnstileApi } }
 
 const SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || '0x4AAAAAAG_46gjRW9rlgYD2'
 
-export default function Turnstile({ onToken }: { onToken: (token: string) => void }) {
+export default function Turnstile({ onToken, resetKey }: { onToken: (token: string) => void; resetKey: number }) {
   const container = useRef<HTMLDivElement>(null)
   const callback = useRef(onToken)
   useEffect(() => { callback.current = onToken }, [onToken])
+  const widget = useRef('')
+  useEffect(() => { if (widget.current && window.turnstile) window.turnstile.reset(widget.current) }, [resetKey])
   useEffect(() => {
     let widgetId = ''
     let cancelled = false
@@ -21,6 +23,7 @@ export default function Turnstile({ onToken }: { onToken: (token: string) => voi
         'expired-callback': () => callback.current(''),
         'error-callback': () => callback.current(''),
       })
+      widget.current = widgetId
     }
     if (window.turnstile) render()
     else {
@@ -35,7 +38,7 @@ export default function Turnstile({ onToken }: { onToken: (token: string) => voi
       }
       script.addEventListener('load', render)
       const interval = window.setInterval(render, 250)
-      return () => { cancelled = true; script?.removeEventListener('load', render); window.clearInterval(interval); if (widgetId) window.turnstile?.remove(widgetId) }
+      return () => { cancelled = true; script?.removeEventListener('load', render); window.clearInterval(interval); if (widgetId) { window.turnstile?.remove(widgetId); widget.current = '' } }
     }
     return () => { cancelled = true; if (widgetId) window.turnstile?.remove(widgetId) }
   }, [])
