@@ -15,6 +15,7 @@ create table if not exists public.staff_accounts (
 );
 create index if not exists staff_accounts_school_branch_idx on public.staff_accounts(school_id, branch_id, role, status);
 create index if not exists staff_accounts_owner_idx on public.staff_accounts(owner_user_id);
+create unique index if not exists staff_accounts_teacher_unique_idx on public.staff_accounts(teacher_id) where teacher_id is not null;
 
 create table if not exists public.staff_credentials (
   staff_id uuid primary key references public.staff_accounts(id) on delete cascade,
