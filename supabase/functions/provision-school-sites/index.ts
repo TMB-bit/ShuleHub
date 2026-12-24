@@ -99,7 +99,7 @@ Deno.serve(async (req: Request) => {
     }
 
     stage = "school_and_levels_lookup";
-    const [{ data: school, error: schoolError }, { data: levels, error: levelsError }] = await Promise.all([
+    const [{ data: school, error: schoolError }, { error: levelsError }] = await Promise.all([
       service.from("schools").select("slug,status").eq("id", schoolId).single(),
       service.from("branch_levels").select("level").eq("school_id", schoolId),
     ]);

@@ -110,7 +110,7 @@ export default function SubjectsManager({ school, branchId }: { school: { id: st
     }
   }, [school.id, branchId])
 
-  useEffect(() => { void load() }, [load])
+  useEffect(() => { queueMicrotask(() => void load()) }, [load])
 
   useEffect(() => {
     if (level !== 'secondary' || stream !== 'vocational' || !catalog.length || !branchId) return

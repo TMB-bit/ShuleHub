@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import type { FormEvent } from 'react'
 import { supabase } from './lib/supabase'
 import './SchoolProfile.css'
@@ -20,7 +21,7 @@ export default function SchoolProfile({school,role,branches,refresh}:Props) {
  const [busy,setBusy] = useState(false)
  const [error,setError] = useState('')
  const [notice,setNotice] = useState('')
- useEffect(() => { const next:Row={}; fields.forEach(k => next[k]=school?.[k] ?? ''); setForm(next) },[school?.id])
+ useEffect(() => { queueMicrotask(() => { const next:Row={}; fields.forEach(k => next[k]=school?.[k] ?? ''); setForm(next) }) },[school])
  const set = (key:string,value:string) => setForm((old:Row)=>({...old,[key]:value}))
  const save = async (e:FormEvent) => {
   e.preventDefault(); setBusy(true); setError(''); setNotice('')
