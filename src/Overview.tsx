@@ -104,11 +104,11 @@ export default function Overview({ onSignIn, onEmailAuth, onForgotPassword, busy
             </button>
           </div>
           <div className="sh-overview-auth-brand"><span><GraduationCap size={23}/></span><b>ShuleHub</b></div>
-          <Turnstile resetKey={captchaReset} onToken={token => { setCaptchaToken(token); setCaptchaError('') }} />
+          {(authPage === 'email-register' || authPage === 'login' || authPage === 'forgot') && <Turnstile resetKey={captchaReset} onToken={token => { setCaptchaToken(token); setCaptchaError('') }} />}
           {authPage === 'register' && <>
             <span className="sh-overview-auth-eyebrow">SHULEHUB</span>
             <h1>{t.chooseRegister}</h1><p>{t.registerIntro}</p>
-            <button type="button" className="sh-overview-auth-option" onClick={() => { if (!captchaToken) { setCaptchaError(language === 'sw' ? 'Thibitisha CAPTCHA kwanza.' : 'Complete the CAPTCHA first.'); return } onSignIn() }} disabled={busy}><b>G</b><span>{t.google}</span><ArrowUpRight size={17}/></button>
+            <button type="button" className="sh-overview-auth-option" onClick={onSignIn} disabled={busy}><b>G</b><span>{t.google}</span><ArrowUpRight size={17}/></button>
             <div className="sh-overview-auth-divider">{t.or}</div>
             <button type="button" className="sh-overview-auth-option" onClick={() => open('email-register')} disabled={busy}><Mail size={19}/><span>{t.emailRegister}</span><ArrowUpRight size={17}/></button>
           </>}
