@@ -162,6 +162,7 @@ export default function Overview({ onSignIn, onEmailAuth, onForgotPassword, busy
       </header>
 
       <main id="mwanzo" className="sh-overview-main">
+        {error && <p className="sh-overview-auth-error" role="alert">{error}</p>}
         <section className="sh-overview-hero">
           <div className="sh-overview-hero-copy">
             <span className="sh-overview-badge">{t.badge}</span>
