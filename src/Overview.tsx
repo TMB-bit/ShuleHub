@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowLeft, ArrowUpRight, BookOpen, ChartNoAxesCombined, GraduationCap, Languages, LockKeyhole, Mail, School, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, BookOpen, ChartNoAxesCombined, GraduationCap, Languages, Mail, School, ShieldCheck } from 'lucide-react'
 import './OverviewBase.css'
 import './OverviewHeader.css'
 import './OverviewHero.css'
