@@ -1,0 +1,4 @@
+@media (max-width: 760px) {
+  .sh-grid-fields { grid-template-columns: 1fr; }
+  .sh-register-card { max-height: calc(100vh - 24px); overflow-y: auto; }
+}

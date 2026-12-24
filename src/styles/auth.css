@@ -1,0 +1,12 @@
+.sh-core-auth {
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 12% 12%, rgba(19,124,109,.10), transparent 30%),
+    linear-gradient(135deg, var(--sh-brand-ivory), #EEF3F1);
+}
+.sh-core-auth .sh-auth-card,
+.sh-core-auth .sh-register-card {
+  border-radius: var(--sh-radius-lg);
+  border-color: var(--sh-border);
+  box-shadow: var(--sh-shadow-md);
+}

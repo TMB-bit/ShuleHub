@@ -1,0 +1,11 @@
+.sh-core-dashboard .sh-panel,
+.sh-core-dashboard .sh-stat,
+.sh-core-dashboard .sh-trial {
+  border-radius: var(--sh-radius-md);
+  border-color: var(--sh-border);
+  box-shadow: var(--sh-shadow-sm);
+}
+.sh-core-dashboard .sh-topbar {
+  background: rgba(255,255,255,.96);
+  backdrop-filter: blur(14px);
+}
