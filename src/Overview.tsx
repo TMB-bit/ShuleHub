@@ -72,6 +72,7 @@ export default function Overview({ onSignIn, onEmailAuth, onForgotPassword, busy
   const [password, setPassword] = useState('')
   const [captchaToken, setCaptchaToken] = useState('')
   const [captchaError, setCaptchaError] = useState('')
+  const [captchaReset, setCaptchaReset] = useState(0)
   const t = copy[language]
 
   useEffect(() => {
@@ -89,6 +90,7 @@ export default function Overview({ onSignIn, onEmailAuth, onForgotPassword, busy
     setCaptchaError('')
     void onEmailAuth(email.trim(), password, createAccount, captchaToken)
     setCaptchaToken('')
+    setCaptchaReset(value => value + 1)
   }
 
   if (authPage !== 'home') {
@@ -102,7 +104,7 @@ export default function Overview({ onSignIn, onEmailAuth, onForgotPassword, busy
             </button>
           </div>
           <div className="sh-overview-auth-brand"><span><GraduationCap size={23}/></span><b>ShuleHub</b></div>
-          <Turnstile onToken={token => { setCaptchaToken(token); setCaptchaError('') }} />
+          <Turnstile resetKey={captchaReset} onToken={token => { setCaptchaToken(token); setCaptchaError('') }} />
           {authPage === 'register' && <>
             <span className="sh-overview-auth-eyebrow">SHULEHUB</span>
             <h1>{t.chooseRegister}</h1><p>{t.registerIntro}</p>
@@ -135,7 +137,7 @@ export default function Overview({ onSignIn, onEmailAuth, onForgotPassword, busy
           </>}
           {authPage === 'forgot' && <>
             <span className="sh-overview-auth-eyebrow">SHULEHUB</span><h1>{t.forgotTitle}</h1><p>{t.forgotIntro}</p>
-            <form className="sh-overview-auth-form" onSubmit={event => { event.preventDefault(); void onForgotPassword(email.trim(), captchaToken); setCaptchaToken('') }}>
+            <form className="sh-overview-auth-form" onSubmit={event => { event.preventDefault(); if (!captchaToken) { setCaptchaError(language === 'sw' ? 'Thibitisha CAPTCHA kwanza.' : 'Complete the CAPTCHA first.'); return } void onForgotPassword(email.trim(), captchaToken); setCaptchaToken(''); setCaptchaReset(value => value + 1) }}>
               <label>{t.email}<input type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder={t.emailPlaceholder}/></label>
               <button className="sh-overview-auth-submit" disabled={busy}>{busy ? t.working : t.sendReset}<ArrowUpRight size={17}/></button>
             </form>
