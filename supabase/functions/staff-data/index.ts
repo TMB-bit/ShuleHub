@@ -56,6 +56,10 @@ Deno.serve(async (req) => {
   }
 
   const params = new URLSearchParams(queryString);
+  const selected = params.get("select") ?? "*";
+  for (const match of selected.matchAll(/([a-z_][a-z0-9_]*)\\s*\\(/gi)) {
+    if (!READ_TABLES.has(match[1].toLowerCase())) return json({ error: "Umeomba uhusiano wa jedwali usioruhusiwa." }, 403);
+  }
   if (resource === "schools") {
     params.set("id", "eq." + staff.school_id);
   } else if (resource === "branches") {
@@ -69,6 +73,9 @@ Deno.serve(async (req) => {
   if (staff.role === "teacher") {
     if (resource === "teachers") params.set("id", "eq." + staff.teacher_id);
     if (resource === "teacher_subjects") params.set("teacher_id", "eq." + staff.teacher_id);
+    if (resource === "timetable_entries") params.set("teacher_id", "eq." + staff.teacher_id);
+    if (resource === "exam_results") params.set("entered_by_staff_id", "eq." + staff.id);
+    if (resource === "attendance") params.set("marked_by_staff_id", "eq." + staff.id);
   }
 
   let body: string | undefined;
@@ -93,7 +100,26 @@ Deno.serve(async (req) => {
         }
         return row;
       };
-      if (method === "POST") body = JSON.stringify(Array.isArray(parsed) ? parsed.map(normalize) : normalize(parsed));
+      if (method === "POST") {
+        const rows = (Array.isArray(parsed) ? parsed : [parsed]).map(normalize);
+        if (staff.role === "teacher" && resource === "exam_results") {
+          for (const row of rows) {
+            const { data: assignment } = await admin.from("teacher_subjects").select("id")
+              .eq("teacher_id", staff.teacher_id).eq("school_id", staff.school_id)
+              .eq("branch_id", staff.branch_id).eq("subject_id", row.subject_id).maybeSingle();
+            const { data: exam } = await admin.from("exams").select("id").eq("id", row.exam_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle();
+            const { data: student } = await admin.from("students").select("id").eq("id", row.student_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle();
+            if (!assignment || !exam || !student) throw new Error("Mtihani, mwanafunzi au somo halipo kwenye ruhusa zako.");
+            const { data: existing } = await admin.from("exam_results").select("id,entered_by_staff_id")
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id)
+              .eq("exam_id", row.exam_id).eq("student_id", row.student_id).eq("subject_id", row.subject_id).maybeSingle();
+            if (existing && existing.entered_by_staff_id !== staff.id) throw new Error("Matokeo haya tayari yameingizwa na mtumishi mwingine.");
+          }
+        }
+        body = JSON.stringify(Array.isArray(parsed) ? rows : rows[0]);
+      }
       else {
         if (parsed.school_id && parsed.school_id !== staff.school_id) throw new Error("School scope mismatch.");
         if (parsed.branch_id && parsed.branch_id !== staff.branch_id) throw new Error("Branch scope mismatch.");
