@@ -1,0 +1,61 @@
+/* ============================================================
+   RegisterOptions — Chagua njia ya kujisajili
+   ============================================================ */
+
+.sh-auth-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sh-auth-options__google {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 11px 16px;
+  border: 1px solid var(--sh-a-border);
+  border-radius: var(--sh-a-radius-sm);
+  background: var(--sh-a-surface);
+  color: var(--sh-a-text);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background .15s;
+}
+
+.sh-auth-options__google:hover:not(:disabled) {
+  background: var(--sh-a-primary-soft);
+}
+
+.sh-auth-options__google:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.sh-auth-options__email {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 11px 16px;
+  border: none;
+  border-radius: var(--sh-a-radius-sm);
+  background: var(--sh-a-primary);
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s;
+}
+
+.sh-auth-options__email:hover:not(:disabled) {
+  background: var(--sh-a-primary-hover);
+}
+
+.sh-auth-options__email:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}

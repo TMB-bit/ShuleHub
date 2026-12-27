@@ -3,7 +3,10 @@ import { useEffect, useRef } from 'react'
 type TurnstileApi = { render: (target: HTMLElement, options: { sitekey: string; callback: (token: string) => void; 'expired-callback'?: () => void; 'error-callback'?: () => void; theme?: 'light' | 'dark' }) => string; remove: (id: string) => void; reset: (id: string) => void }
 declare global { interface Window { turnstile?: TurnstileApi } }
 
-const SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || '0x4AAAAAAG_46gjRW9rlgYD2'
+const IS_LOCAL = typeof window !== 'undefined' && window.location.hostname === 'localhost'
+const SITE_KEY = IS_LOCAL
+  ? '0x4AAAAAAG_46gjRW9rlgYD2'
+  : (import.meta.env.VITE_TURNSTILE_SITE_KEY || '0x4AAAAAAG_46gjRW9rlgYD2')
 
 export default function Turnstile({ onToken, resetKey }: { onToken: (token: string) => void; resetKey: number }) {
   const container = useRef<HTMLDivElement>(null)

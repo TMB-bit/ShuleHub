@@ -113,7 +113,7 @@ begin
     values (v_school, v_branch, v_level);
 
     insert into public.memberships (school_id, branch_id, user_id, role, status)
-    values (v_school, v_branch, v_user, 'school_owner', 'active')
+    values (v_school, null, v_user, 'school_owner', 'active')
     on conflict do nothing;
   end loop;
 

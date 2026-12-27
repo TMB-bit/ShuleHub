@@ -1,57 +1,42 @@
 import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
-import { ArrowLeft, ArrowUpRight, GraduationCap, Languages, Mail, School, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, GraduationCap, Languages, School, ShieldCheck } from 'lucide-react'
 import './OverviewBase.css'
 import './OverviewHeader.css'
 import './OverviewHero.css'
 import './OverviewFeatures.css'
 import './OverviewFooter.css'
 import './OverviewAuth.css'
-import Turnstile from './components/Turnstile'
+import AuthShell from './components/auth/AuthShell'
+import RegisterOptions from './components/auth/RegisterOptions'
+import EmailRegisterForm from './components/auth/EmailRegisterForm'
+import LoginForm from './components/auth/LoginForm'
+import ForgotForm from './components/auth/ForgotForm'
 
 type Language = 'sw' | 'en'
 type AuthPage = 'home' | 'register' | 'email-register' | 'login' | 'forgot'
 
 const copy = {
   sw: {
-    login: 'Ingia', register: 'Jisajili', badge: 'MFUMO WA USIMAMIZI WA SHULE',
-    welcome: 'Karibu ShuleHub', headline: 'Msingi imara wa shule ya kisasa.',
+    login: 'Ingia',
+    register: 'Jisajili',
+    badge: 'MFUMO WA USIMAMIZI WA SHULE',
+    headline: 'Msingi imara wa shule ya kisasa.',
     description: 'ShuleHub inaweka msingi wa kidijitali unaoiwezesha shule yako kufanya kazi kwa mpangilio, urahisi na usalama.',
-    registerSchool: 'Sajili Shule Yako', schoolManagement: 'Usimamizi wa Shule',
-    academics: 'Taarifa za Kitaaluma', reports: 'Ripoti', security: 'Usalama',
-    footer: 'Haki zote zimehifadhiwa.', chooseRegister: 'Chagua njia ya kujisajili',
-    registerIntro: 'Unaweza kutumia akaunti yako ya Google au kusajili kwa barua pepe.',
-    google: 'Endelea na Google', or: 'AU', emailRegister: 'Jisajili kwa Email',
-    createAccount: 'Tengeneza akaunti', email: 'Barua pepe', password: 'Password',
-    passwordHint: 'Angalau herufi 8, herufi kubwa, namba na alama maalumu.',
-    already: 'Tayari una akaunti? Ingia hapa', backOptions: 'Rudi kwenye njia za usajili',
-    welcomeBack: 'Karibu tena', loginTitle: 'Ingia ShuleHub',
-    loginIntro: 'Weka taarifa za akaunti yako ili kuendelea.',
-    forgot: 'Umesahau password?', noAccount: 'Huna akaunti? Jisajili',
-    forgotTitle: 'Umesahau password?', forgotIntro: 'Weka barua pepe uliyotumia kujisajili. Tutakutumia kiungo cha kuweka password mpya.',
-    sendReset: 'Tuma kiungo cha password mpya', backLogin: 'Rudi kuingia',
-    working: 'Tafadhali subiri…', returnHome: 'Rudi mwanzo',
-    emailPlaceholder: 'jina@example.com', passwordPlaceholder: 'Weka password yako',
+    registerSchool: 'Sajili Shule Yako',
+    footer: 'Haki zote zimehifadhiwa.',
+    chooseRegister: 'Chagua njia ya kujisajili',
+    returnHome: 'Rudi mwanzo',
   },
   en: {
-    login: 'Login', register: 'Register', badge: 'SCHOOL MANAGEMENT PLATFORM',
-    welcome: 'Welcome to ShuleHub', headline: 'A stronger foundation for modern schools.',
+    login: 'Login',
+    register: 'Register',
+    badge: 'SCHOOL MANAGEMENT PLATFORM',
+    headline: 'A stronger foundation for modern schools.',
     description: 'ShuleHub provides a connected digital foundation designed to make your school experience clearer, simpler and more secure.',
-    registerSchool: 'Register Your School', schoolManagement: 'School Management',
-    academics: 'Academic Records', reports: 'Reports', security: 'Security',
-    footer: 'All rights reserved.', chooseRegister: 'Choose how to register',
-    registerIntro: 'Use your Google account or create an account with your email.',
-    google: 'Continue with Google', or: 'OR', emailRegister: 'Register with Email',
-    createAccount: 'Create your account', email: 'Email address', password: 'Password',
-    passwordHint: 'At least 8 characters, an uppercase letter, a number and a special character.',
-    already: 'Already have an account? Login', backOptions: 'Back to registration options',
-    welcomeBack: 'WELCOME BACK', loginTitle: 'Login to ShuleHub',
-    loginIntro: 'Enter your account details to continue.',
-    forgot: 'Forgot password?', noAccount: "Don't have an account? Register",
-    forgotTitle: 'Forgot your password?', forgotIntro: 'Enter the email address you registered with. We will send you a password reset link.',
-    sendReset: 'Send password reset link', backLogin: 'Back to login',
-    working: 'Please wait…', returnHome: 'Back to home',
-    emailPlaceholder: 'name@example.com', passwordPlaceholder: 'Enter your password',
+    registerSchool: 'Register Your School',
+    footer: 'All rights reserved.',
+    chooseRegister: 'Choose how to register',
+    returnHome: 'Back to home',
   },
 } as const
 
@@ -68,11 +53,6 @@ export default function Overview({ onSignIn, onEmailAuth, onForgotPassword, busy
     try { return localStorage.getItem('shulehub-language') === 'en' ? 'en' : 'sw' } catch { return 'sw' }
   })
   const [authPage, setAuthPage] = useState<AuthPage>('home')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [captchaToken, setCaptchaToken] = useState('')
-  const [captchaError, setCaptchaError] = useState('')
-  const [captchaReset, setCaptchaReset] = useState(0)
   const t = copy[language]
 
   useEffect(() => {
@@ -84,68 +64,90 @@ export default function Overview({ onSignIn, onEmailAuth, onForgotPassword, busy
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   const toggleLanguage = () => setLanguage(value => value === 'sw' ? 'en' : 'sw')
-  const submitEmail = (event: FormEvent, createAccount: boolean) => {
-    event.preventDefault()
-    if (!captchaToken) { setCaptchaError(language === 'sw' ? 'Thibitisha CAPTCHA kwanza.' : 'Complete the CAPTCHA first.'); return }
-    setCaptchaError('')
-    void onEmailAuth(email.trim(), password, createAccount, captchaToken)
-    setCaptchaToken('')
-    setCaptchaReset(value => value + 1)
-  }
 
   if (authPage !== 'home') {
+    const titles: Record<Exclude<AuthPage, 'home'>, { eyebrow: string; title: string; subtitle: string }> = {
+      register: {
+        eyebrow: 'SHULEHUB',
+        title: t.chooseRegister,
+        subtitle: language === 'sw'
+          ? 'Unaweza kutumia akaunti yako ya Google au kusajili kwa barua pepe.'
+          : 'Use your Google account or register with your email.',
+      },
+      'email-register': {
+        eyebrow: 'SHULEHUB',
+        title: language === 'sw' ? 'Tengeneza akaunti' : 'Create your account',
+        subtitle: language === 'sw'
+          ? 'Weka barua pepe na password yako ili kuanza.'
+          : 'Enter your email and password to get started.',
+      },
+      login: {
+        eyebrow: language === 'sw' ? 'KARIBU TENa' : 'WELCOME BACK',
+        title: language === 'sw' ? 'Ingia ShuleHub' : 'Login to ShuleHub',
+        subtitle: language === 'sw'
+          ? 'Weka taarifa za akaunti yako ili kuendelea.'
+          : 'Enter your account details to continue.',
+      },
+      forgot: {
+        eyebrow: 'SHULEHUB',
+        title: language === 'sw' ? 'Umesahau password?' : 'Forgot your password?',
+        subtitle: language === 'sw'
+          ? 'Weka barua pepe uliyotumia kujisajili. Tutakutumia kiungo cha kuweka password mpya.'
+          : 'Enter the email you registered with. We will send you a password reset link.',
+      },
+    }
+    const meta = titles[authPage]
     return (
-      <div className="sh-overview sh-overview-auth-shell">
-        <section className="sh-overview-auth-card">
-          <div className="sh-overview-auth-top">
-            <button type="button" className="sh-overview-back" onClick={() => open('home')}><ArrowLeft size={16}/>{t.returnHome}</button>
-            <button type="button" className="sh-overview-language" onClick={toggleLanguage} aria-label="Change language">
-              <Languages size={16}/>{language === 'sw' ? 'SW 🇹🇿' : 'EN 🇬🇧'}
-            </button>
-          </div>
-          <div className="sh-overview-auth-brand"><span><GraduationCap size={23}/></span><b>ShuleHub</b></div>
-          {(authPage === 'email-register' || authPage === 'login' || authPage === 'forgot') && <Turnstile resetKey={captchaReset} onToken={token => { setCaptchaToken(token); setCaptchaError('') }} />}
-          {authPage === 'register' && <>
-            <span className="sh-overview-auth-eyebrow">SHULEHUB</span>
-            <h1>{t.chooseRegister}</h1><p>{t.registerIntro}</p>
-            <button type="button" className="sh-overview-auth-option" onClick={onSignIn} disabled={busy}><b>G</b><span>{t.google}</span><ArrowUpRight size={17}/></button>
-            <div className="sh-overview-auth-divider">{t.or}</div>
-            <button type="button" className="sh-overview-auth-option" onClick={() => open('email-register')} disabled={busy}><Mail size={19}/><span>{t.emailRegister}</span><ArrowUpRight size={17}/></button>
-          </>}
-          {authPage === 'email-register' && <>
-            <span className="sh-overview-auth-eyebrow">SHULEHUB</span><h1>{t.createAccount}</h1>
-            <p>{t.registerIntro}</p>
-            <form className="sh-overview-auth-form" onSubmit={event => submitEmail(event, true)}>
-              <label>{t.email}<input type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder={t.emailPlaceholder}/></label>
-              <label>{t.password}<input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={event => setPassword(event.target.value)} placeholder={t.passwordPlaceholder}/><small>{t.passwordHint}</small></label>
-              <button className="sh-overview-auth-submit" disabled={busy}>{busy ? t.working : t.emailRegister}<ArrowUpRight size={17}/></button>
-            </form>
-            <button type="button" className="sh-overview-auth-text" onClick={() => open('login')}>{t.already}</button>
-            <button type="button" className="sh-overview-auth-text" onClick={() => open('register')}>{t.backOptions}</button>
-          </>}
-          {authPage === 'login' && <>
-            <span className="sh-overview-auth-eyebrow">{t.welcomeBack}</span><h1>{t.loginTitle}</h1><p>{t.loginIntro}</p>
-            <form className="sh-overview-auth-form" onSubmit={event => submitEmail(event, false)}>
-              <label>{t.email}<input type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder={t.emailPlaceholder}/></label>
-              <label>{t.password}<input type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} placeholder={t.passwordPlaceholder}/></label>
-              <button className="sh-overview-auth-submit" disabled={busy}>{busy ? t.working : t.login}<ArrowUpRight size={17}/></button>
-            </form>
-            <button type="button" className="sh-overview-auth-text" onClick={() => open('forgot')}>{t.forgot}</button>
-            <button type="button" className="sh-overview-auth-text" onClick={() => open('email-register')}>{t.noAccount}</button>
-            <div className="sh-overview-auth-divider">{t.or}</div>
-            <button type="button" className="sh-overview-auth-option" onClick={onSignIn} disabled={busy}><b>G</b><span>{t.google}</span><ArrowUpRight size={17}/></button>
-          </>}
-          {authPage === 'forgot' && <>
-            <span className="sh-overview-auth-eyebrow">SHULEHUB</span><h1>{t.forgotTitle}</h1><p>{t.forgotIntro}</p>
-            <form className="sh-overview-auth-form" onSubmit={event => { event.preventDefault(); if (!captchaToken) { setCaptchaError(language === 'sw' ? 'Thibitisha CAPTCHA kwanza.' : 'Complete the CAPTCHA first.'); return } void onForgotPassword(email.trim(), captchaToken); setCaptchaToken(''); setCaptchaReset(value => value + 1) }}>
-              <label>{t.email}<input type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder={t.emailPlaceholder}/></label>
-              <button className="sh-overview-auth-submit" disabled={busy}>{busy ? t.working : t.sendReset}<ArrowUpRight size={17}/></button>
-            </form>
-            <button type="button" className="sh-overview-auth-text" onClick={() => open('login')}>{t.backLogin}</button>
-          </>}
-          {(captchaError || error) && <p className="sh-overview-auth-error" role="alert">{captchaError || error}</p>}
-        </section>
-      </div>
+      <AuthShell
+        language={language}
+        eyebrow={meta.eyebrow}
+        title={meta.title}
+        subtitle={meta.subtitle}
+        wide={authPage === 'email-register'}
+        footer={
+          <button type="button" className="sh-auth-link" onClick={() => open('home')}>
+            <ArrowLeft size={14} /> {t.returnHome}
+          </button>
+        }
+      >
+        {authPage === 'register' && (
+          <RegisterOptions
+            language={language}
+            onGoogle={onSignIn}
+            onEmail={() => open('email-register')}
+            busy={busy}
+          />
+        )}
+        {authPage === 'email-register' && (
+          <EmailRegisterForm
+            language={language}
+            onSubmit={(email, password, token) => onEmailAuth(email, password, true, token)}
+            onLogin={() => open('login')}
+            onBack={() => open('register')}
+            busy={busy}
+            error={error}
+          />
+        )}
+        {authPage === 'login' && (
+          <LoginForm
+            language={language}
+            onSubmit={(email, password, token) => onEmailAuth(email, password, false, token)}
+            onGoogle={onSignIn}
+            onForgot={() => open('forgot')}
+            busy={busy}
+            error={error}
+          />
+        )}
+        {authPage === 'forgot' && (
+          <ForgotForm
+            language={language}
+            onSubmit={(email, token) => onForgotPassword(email, token)}
+            onBack={() => open('login')}
+            busy={busy}
+            error={error}
+          />
+        )}
+      </AuthShell>
     )
   }
 
@@ -191,7 +193,7 @@ export default function Overview({ onSignIn, onEmailAuth, onForgotPassword, busy
             <div className="sh-overview-visual-card">
               <span className="sh-overview-visual-mark"><GraduationCap size={42}/></span>
               <span className="sh-overview-visual-wordmark">ShuleHub</span>
-              <span className="sh-overview-visual-caption">{language === 'sw' ? 'CORE SYSTEM' : 'CORE SYSTEM'}</span>
+              <span className="sh-overview-visual-caption">CORE SYSTEM</span>
               <span className="sh-overview-visual-rule"/>
               <span className="sh-overview-visual-subtitle">{language === 'sw' ? 'Teknolojia inayounganisha.' : 'Technology that connects.'}</span>
             </div>

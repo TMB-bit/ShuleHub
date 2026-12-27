@@ -1,0 +1,17 @@
+/* ============================================================
+   EmailRegisterForm — Usajili kwa barua pepe
+   ============================================================ */
+
+.sh-auth-register {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sh-auth-register__links {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}

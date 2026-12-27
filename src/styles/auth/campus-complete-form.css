@@ -1,0 +1,94 @@
+.sh-auth-complete {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Rangi ya kila kichwa cha sehemu */
+.sh-auth-complete__section {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 12px 0 4px;
+  padding: 8px 12px;
+  border-radius: var(--sh-a-radius-sm);
+  border-left: 4px solid;
+}
+
+.sh-auth-complete__section--school {
+  color: var(--sh-a-primary);
+  background: var(--sh-a-primary-soft);
+  border-left-color: var(--sh-a-primary);
+}
+
+.sh-auth-complete__section--contact {
+  color: #1F6FB2;
+  background: #E8F1F8;
+  border-left-color: #1F6FB2;
+}
+
+.sh-auth-complete__section--social {
+  color: var(--sh-a-accent);
+  background: #FDEEF4;
+  border-left-color: var(--sh-a-accent);
+}
+
+.sh-auth-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+
+.sh-auth-complete__actions {
+  margin-top: 8px;
+}
+
+/* Social media rows zenye logo */
+.sh-socials {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sh-socials__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sh-socials__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  background: var(--sh-a-primary-soft);
+  flex-shrink: 0;
+}
+
+.sh-socials__icon img {
+  display: block;
+}
+
+.sh-socials__row input {
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid var(--sh-a-border);
+  border-radius: var(--sh-a-radius-sm);
+  font-size: 14px;
+  color: var(--sh-a-text);
+  background: var(--sh-a-surface);
+  outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+
+.sh-socials__row input:focus {
+  border-color: var(--sh-a-primary);
+  box-shadow: 0 0 0 3px var(--sh-a-primary-soft);
+}
+
+@media (max-width: 520px) {
+  .sh-auth-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}

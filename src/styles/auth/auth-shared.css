@@ -1,0 +1,237 @@
+/* ============================================================
+   ShuleHub Auth — Shared (Rangi C: "Jioni")
+   Variables + vipengele vya pamoja kwa auth pekee
+   ============================================================ */
+
+.sh-auth-page {
+  /* Rangi C — "Jioni" */
+  --sh-a-bg: #FFFFFF;
+  --sh-a-surface: #FFFFFF;
+  --sh-a-primary: #4B3F9E;
+  --sh-a-primary-hover: #3A3080;
+  --sh-a-primary-soft: #F0EEF9;
+  --sh-a-accent: #D9538A;
+  --sh-a-text: #1A1A1A;
+  --sh-a-text-muted: #5A6472;
+  --sh-a-border: #E2E0EC;
+  --sh-a-error: #C0392B;
+  --sh-a-error-bg: #FDECEA;
+  --sh-a-success: #1B7F5A;
+  --sh-a-success-bg: #EAF5F0;
+  --sh-a-radius: 10px;
+  --sh-a-radius-sm: 6px;
+  --sh-a-shadow: 0 2px 8px rgba(75, 63, 158, .08);
+  --sh-a-shadow-lg: 0 8px 24px rgba(75, 63, 158, .12);
+
+  /* Layout */
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: var(--sh-a-bg);
+  color: var(--sh-a-text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* ---------- Card ---------- */
+.sh-auth-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--sh-a-surface);
+  border: 1px solid var(--sh-a-border);
+  border-radius: var(--sh-a-radius);
+  box-shadow: var(--sh-a-shadow);
+  padding: 32px 28px;
+}
+
+.sh-auth-card--wide {
+  max-width: 720px;
+}
+
+/* ---------- Brand / Eyebrow / Title ---------- */
+.sh-auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--sh-a-primary);
+}
+
+.sh-auth-eyebrow {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--sh-a-accent);
+  margin-bottom: 6px;
+}
+
+.sh-auth-title {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0 0 6px;
+  color: var(--sh-a-text);
+}
+
+.sh-auth-subtitle {
+  font-size: 14px;
+  color: var(--sh-a-text-muted);
+  margin: 0 0 20px;
+}
+
+/* ---------- Fields ---------- */
+.sh-auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.sh-auth-field label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sh-a-text);
+}
+
+.sh-auth-field input,
+.sh-auth-field select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--sh-a-border);
+  border-radius: var(--sh-a-radius-sm);
+  font-size: 14px;
+  color: var(--sh-a-text);
+  background: var(--sh-a-surface);
+  outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+
+.sh-auth-field input:focus,
+.sh-auth-field select:focus {
+  border-color: var(--sh-a-primary);
+  box-shadow: 0 0 0 3px var(--sh-a-primary-soft);
+}
+
+.sh-auth-field input::placeholder {
+  color: #9AA0AA;
+}
+
+.sh-auth-field small,
+.sh-auth-hint {
+  font-size: 12px;
+  color: var(--sh-a-text-muted);
+}
+
+/* ---------- Button ---------- */
+.sh-auth-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 11px 16px;
+  border: none;
+  border-radius: var(--sh-a-radius-sm);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s, opacity .15s;
+}
+
+.sh-auth-btn--primary {
+  background: var(--sh-a-primary);
+  color: #FFFFFF;
+}
+
+.sh-auth-btn--primary:hover:not(:disabled) {
+  background: var(--sh-a-primary-hover);
+}
+
+.sh-auth-btn--ghost {
+  background: transparent;
+  color: var(--sh-a-text-muted);
+  border: 1px solid var(--sh-a-border);
+}
+
+.sh-auth-btn--ghost:hover:not(:disabled) {
+  background: var(--sh-a-primary-soft);
+  color: var(--sh-a-primary);
+}
+
+.sh-auth-btn:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+/* ---------- Alert ---------- */
+.sh-auth-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--sh-a-radius-sm);
+  font-size: 13px;
+  margin-bottom: 14px;
+  line-height: 1.4;
+}
+
+.sh-auth-alert--error {
+  background: var(--sh-a-error-bg);
+  color: var(--sh-a-error);
+  border: 1px solid rgba(192, 57, 43, .2);
+}
+
+.sh-auth-alert--success {
+  background: var(--sh-a-success-bg);
+  color: var(--sh-a-success);
+  border: 1px solid rgba(27, 127, 90, .2);
+}
+
+/* ---------- Links ---------- */
+.sh-auth-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 13px;
+  color: var(--sh-a-primary);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.sh-auth-link:hover {
+  text-decoration: underline;
+}
+
+/* ---------- Divider ---------- */
+.sh-auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0;
+  font-size: 12px;
+  color: var(--sh-a-text-muted);
+}
+
+.sh-auth-divider::before,
+.sh-auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--sh-a-border);
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 520px) {
+  .sh-auth-card {
+    padding: 24px 18px;
+  }
+  .sh-auth-title {
+    font-size: 20px;
+  }
+}

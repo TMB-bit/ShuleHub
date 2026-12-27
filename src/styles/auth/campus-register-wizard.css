@@ -1,0 +1,160 @@
+/* ============================================================
+   CampusRegisterWizard — Usajili wa kampasi (hatua 3)
+   ============================================================ */
+
+.sh-auth-wizard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Hatua (steps) */
+.sh-auth-wizard__steps {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.sh-auth-wizard__step {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--sh-a-border);
+  transition: background .15s;
+}
+
+.sh-auth-wizard__step--active {
+  background: var(--sh-a-primary);
+}
+
+/* User info */
+.sh-auth-wizard__user {
+  font-size: 13px;
+  color: var(--sh-a-text-muted);
+  background: var(--sh-a-primary-soft);
+  padding: 8px 12px;
+  border-radius: var(--sh-a-radius-sm);
+}
+
+.sh-auth-wizard__user b {
+  color: var(--sh-a-primary);
+}
+
+/* Hatua 2: chaguzi */
+.sh-auth-wizard__options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sh-auth-wizard__option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--sh-a-border);
+  border-radius: var(--sh-a-radius-sm);
+  background: var(--sh-a-surface);
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+  font-size: 14px;
+}
+
+.sh-auth-wizard__option:hover {
+  border-color: var(--sh-a-primary);
+  background: var(--sh-a-primary-soft);
+}
+
+.sh-auth-wizard__option input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--sh-a-primary);
+  flex-shrink: 0;
+}
+
+.sh-auth-wizard__option--selected {
+  border-color: var(--sh-a-primary);
+  background: var(--sh-a-primary-soft);
+}
+
+/* Ngazi za elimu */
+.sh-auth-wizard__levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.sh-auth-wizard__level {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 10px 12px;
+  border: 1px solid var(--sh-a-border);
+  border-radius: var(--sh-a-radius-sm);
+  background: var(--sh-a-surface);
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+
+.sh-auth-wizard__level:hover {
+  border-color: var(--sh-a-primary);
+  background: var(--sh-a-primary-soft);
+}
+
+.sh-auth-wizard__level input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--sh-a-primary);
+  flex-shrink: 0;
+}
+
+.sh-auth-wizard__level--selected {
+  border-color: var(--sh-a-primary);
+  background: var(--sh-a-primary-soft);
+}
+
+/* Preview ya URL */
+.sh-auth-wizard__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border-radius: var(--sh-a-radius-sm);
+  background: var(--sh-a-primary-soft);
+  font-size: 13px;
+}
+
+.sh-auth-wizard__preview b {
+  font-weight: 600;
+  color: var(--sh-a-text);
+}
+
+.sh-auth-wizard__preview span {
+  color: var(--sh-a-primary);
+  font-weight: 500;
+  word-break: break-all;
+}
+
+/* Action buttons */
+.sh-auth-wizard__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.sh-auth-wizard__back {
+  display: flex;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+/* Responsive */
+@media (max-width: 520px) {
+  .sh-auth-wizard__levels {
+    grid-template-columns: 1fr;
+  }
+}

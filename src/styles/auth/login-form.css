@@ -1,0 +1,78 @@
+/* ============================================================
+   LoginForm — Fomu ya kuingia
+   ============================================================ */
+
+.sh-auth-login {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Password field na show/hide button */
+.sh-auth-password {
+  position: relative;
+}
+
+.sh-auth-password input {
+  padding-right: 42px;
+}
+
+.sh-auth-password__toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  padding: 4px;
+  cursor: pointer;
+  color: var(--sh-a-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sh-auth-password__toggle:hover {
+  color: var(--sh-a-primary);
+}
+
+/* Turnstile wrapper */
+.sh-auth-turnstile {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0;
+}
+
+/* Row ya "Umesahau password?" */
+.sh-auth-login__forgot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -4px;
+}
+
+/* Google button */
+.sh-auth-google {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 16px;
+  border: 1px solid var(--sh-a-border);
+  border-radius: var(--sh-a-radius-sm);
+  background: var(--sh-a-surface);
+  color: var(--sh-a-text);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background .15s;
+}
+
+.sh-auth-google:hover:not(:disabled) {
+  background: var(--sh-a-primary-soft);
+}
+
+.sh-auth-google:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}

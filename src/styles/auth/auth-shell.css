@@ -1,0 +1,76 @@
+/* ============================================================
+   AuthShell — Wrapper ya pamoja kwa auth pages
+   Inategemea variables kutoka auth-shared.css
+   ============================================================ */
+
+.sh-auth-shell {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Brand (logo + jina) */
+.sh-auth-shell__brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--sh-a-primary);
+  margin-bottom: 8px;
+}
+
+/* Kichwa cha ukurasa */
+.sh-auth-shell__header {
+  text-align: center;
+}
+
+.sh-auth-shell__eyebrow {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--sh-a-accent);
+  margin-bottom: 6px;
+}
+
+.sh-auth-shell__title {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0 0 6px;
+  color: var(--sh-a-text);
+}
+
+.sh-auth-shell__subtitle {
+  font-size: 14px;
+  color: var(--sh-a-text-muted);
+  margin: 0;
+}
+
+/* Mwili wa shell (mahali ambapo fomu huwekwa) */
+.sh-auth-shell__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Footer (links, n.k.) */
+.sh-auth-shell__footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--sh-a-text-muted);
+}
+
+/* Responsive */
+@media (max-width: 520px) {
+  .sh-auth-shell__title {
+    font-size: 20px;
+  }
+}

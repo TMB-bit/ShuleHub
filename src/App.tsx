@@ -1,3 +1,6 @@
+import AuthShell from './components/auth/AuthShell'
+import CampusRegisterWizard from './components/auth/CampusRegisterWizard'
+import CampusCompleteForm from './components/auth/CampusCompleteForm'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { FormEvent, ReactNode } from 'react'
@@ -26,8 +29,8 @@ const baseSlug=(s:string)=>slug(s).replace(/(?:-(?:primary|secondary|advanced|hi
 const levelNames:Record<string,string>={primary:'Primary',secondary:'Secondary / O-Level',advanced:'Advanced / A-Level'}
 const schoolSiteUrl=(schoolSlug:string)=>`https://${schoolSlug}.shulehub.us.ci`
 const date=(s?:string)=>s?new Date(s).toLocaleDateString('sw-TZ',{day:'numeric',month:'short',year:'numeric'}):'—'
-const isStrongPassword=(value:string)=>value.length>=8&&/[A-Z]/.test(value)&&/[0-9]/.test(value)&&/[^A-Za-z0-9]/.test(value)
-const passwordRule='Password iwe na angalau herufi 8, herufi kubwa (A–Z), namba na alama maalumu (@, #, $ au !).'
+const isStrongPassword=(value:string)=>value.length>=8
+const passwordRule='Password iwe na angalau herufi 8.'
 const secretaryErrorMessage=async(error:unknown)=>{const e=error as {message?:string;context?:Response};try{if(e.context){const response=e.context.clone();const body=await response.json();if(typeof body?.error==='string')return body.error}}catch{/* Keep the native error message as fallback. */}return e.message||'Hitilafu imetokea. Tafadhali jaribu tena.'}
 
 export default function App(){
@@ -36,8 +39,8 @@ export default function App(){
  const [members,setMembers]=useState<R[]>([]),[school,setSchool]=useState<R|null>(null),[branches,setBranches]=useState<R[]>([]),[branchId,setBranchId]=useState('')
  const [page,setPage]=useState<Page>('dashboard'),[mobile,setMobile]=useState(false),[busy,setBusy]=useState(false),[recovery,setRecovery]=useState(false),[newPassword,setNewPassword]=useState(''),[confirmNewPassword,setConfirmNewPassword]=useState('')
  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[rows,setRows]=useState<R[]>([]),[search,setSearch]=useState('')
- const [modal,setModal]=useState(false),[form,setForm]=useState<R>({}),[register,setRegister]=useState(false)
- const [schoolForm,setSchoolForm]=useState({name:'',slug:'',type:'group',levels:['primary'] as string[],logo:null as File|null,country:'Tanzania',region:'',district:'',address:'',phone:'',email:''})
+ const [modal,setModal]=useState(false),[form,setForm]=useState<R>({}),[register,setRegister]=useState(false),[completeProfile,setCompleteProfile]=useState(false)
+ const [schoolForm,setSchoolForm]=useState({name:'',slug:'',type:'group',ownership:'government',levels:[] as string[],logo:null as File|null,country:'Tanzania',region:'',district:'',address:'',phone:'',email:''})
  const [schoolLevels,setSchoolLevels]=useState<string[]>([])
  const [secretaryForm,setSecretaryForm]=useState({display_name:'',password:'',branch:'',role:'secretary',teacher_id:''}),[secretaryAccounts,setSecretaryAccounts]=useState<R[]>([]),[editingSecretary,setEditingSecretary]=useState(''),[staffTeachers,setStaffTeachers]=useState<R[]>([])
  const [switchOpen,setSwitchOpen]=useState(false),[schoolList,setSchoolList]=useState<R[]>([])
@@ -49,7 +52,7 @@ export default function App(){
   setProfile(p.data);setMembers(m.data??[])
   const list=Array.from(new Map((m.data??[]).map((x:R)=>[x.school_id,x.schools])).values()).filter(Boolean) as R[]
   setSchoolList(list)
-  if(list.length){const s=list[0];setSchool(s);const b=await supabase.from('branches').select('*').eq('school_id',s.id).order('created_at');if(b.error)throw b.error;setBranches(b.data??[]);setBranchId(b.data?.[0]?.id??'');const levels=await supabase.from('branch_levels').select('level').eq('school_id',s.id);if(levels.error)throw levels.error;setSchoolLevels([...new Set((levels.data??[]).map((x:R)=>x.level))]);setRegister(false)}
+  if(list.length){const s=list[0];setSchool(s);const b=await supabase.from('branches').select('*').eq('school_id',s.id).order('created_at');if(b.error)throw b.error;setBranches(b.data??[]);setBranchId(b.data?.[0]?.id??'');const levels=await supabase.from('branch_levels').select('level').eq('school_id',s.id);if(levels.error)throw levels.error;const lv=[...new Set((levels.data??[]).map((x:R)=>x.level))];setSchoolLevels(lv);setRegister(false);const needComplete=(lv.includes('primary')&&!s.reg_primary)||(lv.includes('secondary')&&!s.reg_secondary)||(lv.includes('advanced')&&!s.reg_advanced)||!s.contact_phone||!s.postal_address;setCompleteProfile(needComplete)}
   else{setSchool(null);setBranches([]);setSchoolLevels([]);setRegister(true)}
  },[])
  const authenticateSession=useCallback(async(s:any)=>{const {data,error:e}=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();if(e)throw e;if(data.currentLevel!==data.nextLevel){const {data:factors,error:factorError}=await supabase.auth.mfa.listFactors();if(factorError)throw factorError;const factor=factors.totp.find((item:any)=>item.status==='verified');if(!factor)throw new Error('Akaunti inahitaji MFA lakini hakuna TOTP iliyothibitishwa. Wasiliana na msimamizi.');setMfaFactorId(factor.id);setMfaRequired(true);return}setMfaRequired(false);setMfaFactorId('');await load(s.user.id)},[load])
@@ -77,27 +80,40 @@ export default function App(){
  const forgotPassword=async(email:string,captchaToken:string)=>{setBusy(true);setError('');try{if(!captchaToken)throw new Error('Thibitisha CAPTCHA kwanza.');const {error:e}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:'https://shulehub.us.ci/?reset-password=1',captchaToken});if(e)throw e;setError('Tumetuma kiungo cha kuweka password mpya kwenye email yako. Angalia Inbox na Spam.')}catch(e){setError(e instanceof Error?e.message:'Imeshindikana kutuma kiungo.')}finally{setBusy(false)}}
  const saveNewPassword=async(e:FormEvent)=>{e.preventDefault();if(newPassword!==confirmNewPassword){setError('Password hazifanani. Tafadhali ziandike tena kwa usahihi.');return}if(!isStrongPassword(newPassword)){setError(passwordRule);return}setBusy(true);setError('');try{const {data:authData,error:sessionError}=await supabase.auth.getSession();if(sessionError)throw sessionError;if(!authData.session)throw new Error('Session ya uthibitishaji haipo au kiungo kimeisha muda. Omba kiungo kipya cha kubadilisha password.');const {error:e}=await supabase.auth.updateUser({password:newPassword});if(e)throw e;setRecovery(false);setNewPassword('');setConfirmNewPassword('');history.replaceState({},'', '/');flash('Password yako imebadilishwa kikamilifu.')}catch(e){setError(await secretaryErrorMessage(e))}finally{setBusy(false)}}
  const signOut=async()=>{await supabase.auth.signOut();setPage('dashboard')}
- const createSchool=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setError('');try{
-  const rootSlug=baseSlug(schoolForm.slug||schoolForm.name);
+ const createSchool=async(data:Record<string,any>)=>{setBusy(true);setError('');try{
+  const rootSlug=baseSlug(data.slug||data.name);
   if(!rootSlug)throw new Error('Anwani fupi ya shule haijakaa sawa.');
-  if(schoolForm.logo&&schoolForm.logo.size>5*1024*1024)throw new Error('Logo lazima iwe na ukubwa chini ya 5 MB.');
+  if(data.logo&&data.logo.size>5*1024*1024)throw new Error('Logo lazima iwe na ukubwa chini ya 5 MB.');
   const campus=await supabase.rpc('create_campus_with_owner',{
-    p_name:schoolForm.name,
+    p_name:data.name,
     p_slug:rootSlug,
-    p_levels:schoolForm.levels,
-    p_country:schoolForm.country,
-    p_region:schoolForm.region,
-    p_district:schoolForm.district,
-    p_physical_address:schoolForm.address,
-    p_contact_phone:schoolForm.phone,
-    p_contact_email:schoolForm.email,
+    p_levels:data.levels,
+    p_country:data.country||'Tanzania',
+    p_region:data.region||'',
+    p_district:data.district||'',
+    p_physical_address:data.address||'',
+    p_contact_phone:data.phone||'',
+    p_contact_email:data.email||'',
     p_logo_path:null,
   });
   if(campus.error)throw campus.error;
   await load(session.user.id);
-  setSchoolLevels(schoolForm.levels);
-  flash(`Kampasi na ${schoolForm.levels.length} ngazi za shule zimesajiliwa kikamilifu.`)
- }catch(e){const message=e instanceof Error?e.message:'Usajili umeshindikana.';setError(/duplicate key|schools_slug_key|unique constraint/i.test(message)?'Anwani hii tayari imetumika. Tafadhali chagua anwani nyingine.':message)}finally{setBusy(false)}}
+  setSchoolLevels(data.levels);
+  flash(`Kampasi na ${data.levels.length} ngazi za shule zimesajiliwa kikamilifu.`)
+ }catch(e){const message=(e as any)?.message || (typeof e === 'string' ? e : JSON.stringify(e)) || 'Usajili umeshindikana.';setError(/duplicate key|schools_slug_key|unique constraint/i.test(message)?'Anwani hii tayari imetumika. Tafadhali chagua anwani nyingine.':message)}finally{setBusy(false)}}
+
+ const completeCampus=async(data:any)=>{
+  if(!school)return;
+  setBusy(true);setError('');
+  try{
+   const {error:e}=await supabase.from('schools').update(data).eq('id',school.id);
+   if(e)throw e;
+   await load(session.user.id);
+   setCompleteProfile(false);
+   flash('Taarifa za shule zimekamilishwa.');
+  }catch(e){setError((e as any)?.message||'Imeshindikana kuhifadhi.')}
+  finally{setBusy(false)}
+ }
  const newForm=()=>{setError('');const defaults:Record<string,R>={branches:{name:''},students:{student_number:'',first_name:'',last_name:'',gender:'unspecified',guardian_name:'',guardian_phone:''},teachers:{first_name:'',last_name:'',email:'',phone:'',employee_number:''},classes:{name:'',level:'secondary'},subjects:{name:'',code:'',level:'secondary'},attendance:{student_id:'',attendance_date:new Date().toISOString().slice(0,10),status:'present'},exams:{name:'',level:'secondary',term_name:'Muhula wa kwanza'},results:{exam_id:'',student_id:'',subject_id:'',marks:'',grade:'',remarks:''},timetable:{class_id:'',subject_id:'',day_of_week:'1',starts_at:'08:00',ends_at:'09:00',room:''}};setForm(defaults[page]??{});setModal(true)}
  const save=async(e:FormEvent)=>{e.preventDefault();if(!school||!branchId)return;setBusy(true);setError('');try{
   const table:Record<string,string>={branches:'branches',students:'students',teachers:'teachers',classes:'classes',subjects:'subjects',attendance:'attendance',exams:'exams',results:'exam_results',timetable:'timetable_entries'}
@@ -120,7 +136,8 @@ export default function App(){
  const go=(p:Page)=>{if(!(['dashboard','sites','branches','subjects','team','settings'] as Page[]).includes(p))return;setPage(p);setSearch('');setMobile(false);setModal(false)}
  if(loading)return <div className="sh-loading"><Brand/><span>Inapakia mfumo salama…</span></div>
  if(mfaRequired)return <div className="sh-auth-bg sh-core-auth"><form className="sh-register-card" onSubmit={verifyMfa}><Brand/><span className="sh-eyebrow">UTHIBITISHO WA ZIADA</span><h1>Thibitisha kuingia</h1><p>Weka namba 6 kutoka kwenye programu yako ya Authenticator ili kuendelea kwenye ShuleHub.</p><label>Namba ya uthibitisho<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={mfaCode} onChange={e=>setMfaCode(e.target.value.replace(/\D/g,'').slice(0,6))} placeholder="000000"/></label>{error&&<div className="sh-alert error">{error}</div>}<button className="sh-primary full" disabled={busy||mfaCode.length!==6}>{busy?'Inathibitisha…':'Thibitisha na endelea'}</button><button type="button" className="sh-logout" onClick={signOut}>Ghairi na toka</button></form></div>
- if(recovery)return <div className="sh-auth-bg sh-core-auth"><form className="sh-register-card" onSubmit={saveNewPassword}><Brand/><span className="sh-eyebrow">USALAMA WA AKAUNTI</span><h1>Weka password mpya</h1><p>{passwordRule}</p><label>Password mpya<input type="password" required minLength={8} autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="Weka password mpya"/><small className="sh-password-hint">{passwordRule}</small></label><label>Thibitisha password mpya<input type="password" required minLength={8} autoComplete="new-password" value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} placeholder="Rudia kuandika password mpya"/></label>{error&&<div className="sh-alert error">{error}</div>}<button className="sh-primary full" disabled={busy}>{busy?'Inahifadhi…':'Badilisha password'}</button></form></div>
+if(completeProfile&&school)return <AuthShell language='sw' eyebrow='KUKAMILISHA TAARIFA' title='Kamilisha taarifa za shule' subtitle='Hatua moja tu, kisha unaweza kuingia kwenye Dashboard.' wide><CampusCompleteForm schoolName={school.name} levels={schoolLevels} onSubmit={completeCampus} busy={busy} error={error}/></AuthShell>
+if(register)return <AuthShell language='sw' eyebrow='USAJILI WA KAMPASI' title='Sajili kampasi yako' subtitle='Hatua chache tu, kisha unaweza kuendelea.' wide><CampusRegisterWizard userEmail={session.user.email??''} form={schoolForm} setForm={setSchoolForm} baseSlug={baseSlug} onSubmit={createSchool} onSignOut={signOut} busy={busy} error={error}/></AuthShell>
  if(!session)return <Overview onSignIn={signIn} onEmailAuth={emailAuth} onForgotPassword={forgotPassword} busy={busy} error={error}/>
  if(register)return <div className="sh-auth-bg sh-core-auth"><form className="sh-register-card sh-core-registration" onSubmit={createSchool}><Brand/><span className="sh-eyebrow">USAJILI WA KAMPASI</span><h1>Sajili kampasi yako</h1><p>Umeingia kama <b>{session.user.email}</b>. Kampasi moja inaweza kuwa na Primary, Secondary na Advanced.</p><label>Jina la kampasi<input required minLength={2} maxLength={180} value={schoolForm.name} onChange={e=>setSchoolForm({...schoolForm,name:e.target.value,slug:baseSlug(e.target.value)})} placeholder="Mfano: PERAMIHO"/></label><label>Anwani fupi ya kampasi (URL)<input required pattern="[a-z0-9]+(-[a-z0-9]+)*" value={schoolForm.slug} onChange={e=>setSchoolForm({...schoolForm,slug:baseSlug(e.target.value)})} placeholder="peramiho"/><small>Itatengeneza anwani ya kampasi. Herufi ndogo, namba na hyphen pekee.</small></label><div className="sh-grid-fields"><label>Nchi<input value={schoolForm.country} onChange={e=>setSchoolForm({...schoolForm,country:e.target.value})}/></label><label>Mkoa<input value={schoolForm.region} onChange={e=>setSchoolForm({...schoolForm,region:e.target.value})}/></label><label>Wilaya<input value={schoolForm.district} onChange={e=>setSchoolForm({...schoolForm,district:e.target.value})}/></label><label>Anwani ya kifika<input value={schoolForm.address} onChange={e=>setSchoolForm({...schoolForm,address:e.target.value})}/></label><label>Simu<input type="tel" value={schoolForm.phone} onChange={e=>setSchoolForm({...schoolForm,phone:e.target.value})}/></label><label>Email rasmi<input type="email" value={schoolForm.email} onChange={e=>setSchoolForm({...schoolForm,email:e.target.value})}/></label></div><label>Aina ya usajili<select value={schoolForm.type} onChange={e=>setSchoolForm({...schoolForm,type:e.target.value})}><option value="single">Shule moja</option><option value="group">Kikundi cha shule</option></select></label><b className="sh-label">Ngazi za elimu</b><div className="sh-levels">{[['primary','Primary'],['secondary','Secondary / O-Level'],['advanced','Advanced / A-Level']].map(([v,l])=><label className="sh-check" key={v}><input type="checkbox" checked={schoolForm.levels.includes(v)} onChange={e=>setSchoolForm({...schoolForm,levels:e.target.checked?[...schoolForm.levels,v]:schoolForm.levels.filter(x=>x!==v)})}/>{l}</label>)}</div><div className="sh-site-preview"><b>Anwani moja ya tovuti ya shule</b><span>https://{schoolForm.slug||'jina-la-shule'}.shulehub.us.ci</span></div><label>Logo ya shule <small>Hiari</small><input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={e=>setSchoolForm({...schoolForm,logo:e.target.files?.[0]??null})}/></label>{error&&<div className="sh-alert error">{error}</div>}<button className="sh-primary full" disabled={busy||!schoolForm.levels.length}>{busy?'Inasajili…':'Sajili shule na endelea'} <ArrowUpRight size={17}/></button><button type="button" className="sh-logout" onClick={signOut}><LogOut size={15}/> Toka</button></form></div>
  if(role!=='school_owner')return <div className="sh-auth-bg sh-core-auth"><div className="sh-register-card"><Brand/><span className="sh-eyebrow">PORTAL SAHIHI</span><h1>{role==='secretary'?'Secretary Portal':'Teacher Portal'}</h1><p>ShuleHub kuu ni sehemu ya mmiliki wa shule. Akaunti yako inatumia portal yake maalumu.</p><a className="sh-primary full" href={role==='secretary'?'https://secretary.shulehub.us.ci':'https://teacher.shulehub.us.ci'}>Fungua portal yako <ArrowUpRight size={17}/></a><button type="button" className="sh-logout" onClick={signOut}><LogOut size={15}/> Toka kwenye akaunti</button></div></div>
