@@ -37,7 +37,7 @@ export default function App(){
  const [session,setSession]=useState<any>(null),[loading,setLoading]=useState(true),[profile,setProfile]=useState<R|null>(null)
  const [mfaRequired,setMfaRequired]=useState(false),[mfaFactorId,setMfaFactorId]=useState(''),[mfaCode,setMfaCode]=useState('')
  const [members,setMembers]=useState<R[]>([]),[school,setSchool]=useState<R|null>(null),[branches,setBranches]=useState<R[]>([]),[branchId,setBranchId]=useState('')
- const [page,setPage]=useState<Page>('dashboard'),[mobile,setMobile]=useState(false),[busy,setBusy]=useState(false),[recovery,setRecovery]=useState(false),[newPassword,setNewPassword]=useState(''),[confirmNewPassword,setConfirmNewPassword]=useState('')
+ const [page,setPage]=useState<Page>('dashboard'),[mobile,setMobile]=useState(false),[busy,setBusy]=useState(false)
  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[rows,setRows]=useState<R[]>([]),[search,setSearch]=useState('')
  const [modal,setModal]=useState(false),[form,setForm]=useState<R>({}),[register,setRegister]=useState(false),[completeProfile,setCompleteProfile]=useState(false)
  const [schoolForm,setSchoolForm]=useState({name:'',slug:'',type:'group',ownership:'government',levels:[] as string[],logo:null as File|null,country:'Tanzania',region:'',district:'',address:'',phone:'',email:''})
@@ -78,30 +78,6 @@ export default function App(){
  const signIn=async()=>{setBusy(true);setError('');const {error:e}=await supabase.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.origin,queryParams:{prompt:'select_account'}}});if(e){setError(e.message);setBusy(false)}}
  const emailAuth=async(email:string,password:string,createAccount:boolean,captchaToken:string)=>{setBusy(true);setError('');try{if(!captchaToken)throw new Error('Thibitisha CAPTCHA kwanza.');if(createAccount&&!isStrongPassword(password))throw new Error(passwordRule);if(createAccount){const {data,error:e}=await supabase.auth.signUp({email,password,options:{emailRedirectTo:'https://shulehub.us.ci',captchaToken}});if(e){if(/already registered|already exists|user exists/i.test(e.message)){throw new Error('Akaunti hii tayari ipo. Tafadhali ingia kwenye akaunti yako. Kama umesahau password, chagua “Umesahau password?” ili upokee email ya kuweka password mpya.')}throw e}if(data.user&&data.user.identities?.length===0)throw new Error('Akaunti hii tayari ipo. Tafadhali ingia kwenye akaunti yako. Kama umesahau password, chagua “Umesahau password?” ili upokee email ya kuweka password mpya.');if(data.session){await authenticateSession(data.session)}else{setError('Akaunti imetengenezwa. Tafadhali angalia email yako kuthibitisha akaunti, kisha ingia.')}}else{const {data,error:e}=await supabase.auth.signInWithPassword({email,password,options:{captchaToken}});if(e)throw e;if(data.session)await authenticateSession(data.session)}}catch(e){setError(e instanceof Error?e.message:'Imeshindikana. Tafadhali jaribu tena.')}finally{setBusy(false)}}
  const forgotPassword=async(email:string,captchaToken:string)=>{setBusy(true);setError('');try{if(!captchaToken)throw new Error('Thibitisha CAPTCHA kwanza.');const {error:e}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:'https://shulehub.us.ci/?reset-password=1',captchaToken});if(e)throw e;setError('Tumetuma kiungo cha kuweka password mpya kwenye email yako. Angalia Inbox na Spam.')}catch(e){setError(e instanceof Error?e.message:'Imeshindikana kutuma kiungo.')}finally{setBusy(false)}}
- const saveNewPassword=async(e:FormEvent)=>{e.preventDefault();if(newPassword!==confirmNewPassword){setError('Password hazifanani. Tafadhali ziandike tena kwa usahihi.');return}if(!isStrongPassword(newPassword)){setError(passwordRule);return}setBusy(true);setError('');try{const {data:authData,error:sessionError}=await supabase.auth.getSession();if(sessionError)throw sessionError;if(!authData.session)throw new Error('Session ya uthibitishaji haipo au kiungo kimeisha muda. Omba kiungo kipya cha kubadilisha password.');const {error:e}=await supabase.auth.updateUser({password:newPassword});if(e)throw e;setRecovery(false);setNewPassword('');setConfirmNewPassword('');history.replaceState({},'', '/');flash('Password yako imebadilishwa kikamilifu.')}catch(e){setError(await secretaryErrorMessage(e))}finally{setBusy(false)}}
- const signOut=async()=>{await supabase.auth.signOut();setPage('dashboard')}
- const createSchool=async(data:Record<string,any>)=>{setBusy(true);setError('');try{
-  const rootSlug=baseSlug(data.slug||data.name);
-  if(!rootSlug)throw new Error('Anwani fupi ya shule haijakaa sawa.');
-  if(data.logo&&data.logo.size>5*1024*1024)throw new Error('Logo lazima iwe na ukubwa chini ya 5 MB.');
-  const campus=await supabase.rpc('create_campus_with_owner',{
-    p_name:data.name,
-    p_slug:rootSlug,
-    p_levels:data.levels,
-    p_country:data.country||'Tanzania',
-    p_region:data.region||'',
-    p_district:data.district||'',
-    p_physical_address:data.address||'',
-    p_contact_phone:data.phone||'',
-    p_contact_email:data.email||'',
-    p_logo_path:null,
-  });
-  if(campus.error)throw campus.error;
-  await load(session.user.id);
-  setSchoolLevels(data.levels);
-  flash(`Kampasi na ${data.levels.length} ngazi za shule zimesajiliwa kikamilifu.`)
- }catch(e){const message=(e as any)?.message || (typeof e === 'string' ? e : JSON.stringify(e)) || 'Usajili umeshindikana.';setError(/duplicate key|schools_slug_key|unique constraint/i.test(message)?'Anwani hii tayari imetumika. Tafadhali chagua anwani nyingine.':message)}finally{setBusy(false)}}
-
  const completeCampus=async(data:any)=>{
   if(!school)return;
   setBusy(true);setError('');
