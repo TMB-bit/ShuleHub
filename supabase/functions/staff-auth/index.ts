@@ -271,7 +271,7 @@ Deno.serve(async (req) => {
       if (staff.role !== "teacher" || !staff.teacher_id) {
         return json({ error: "Wasifu huu unaweza kubadilishwa na mwalimu mwenye rekodi iliyounganishwa." }, 403);
       }
-      const displayName = typeof body.display_name === "string" ? body.display_name.trim().replace(/\\s+/g, " ") : "";
+      const displayName = typeof body.display_name === "string" ? body.display_name.trim().replace(/\s+/g, " ") : "";
       if (displayName.length < 2 || displayName.length > 120) {
         return json({ error: "Jina kamili liwe na herufi 2 hadi 120." }, 400);
       }
