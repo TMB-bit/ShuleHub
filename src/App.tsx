@@ -166,7 +166,72 @@ if(register)return <AuthShell language='sw' eyebrow='USAJILI WA KAMPASI' title='
   </main>
  </div>
 }
-function SchoolSites({school,levels}:{school:R|null;levels:string[]}){if(!school)return null;const [row,setRow]=useState<R|null>(null);useEffect(()=>{let live=true;const sync=async()=>{const first=await supabase.from('school_domains').select('hostname,status').eq('school_id',school.id).maybeSingle();if(!live)return;setRow(first.data??null);const latest=await supabase.from('school_domains').select('hostname,status').eq('school_id',school.id).maybeSingle();if(live)setRow(latest.data??null)};void sync();return()=>{live=false}},[school.id]);if(!levels.length)return null;const hostname=schoolSiteUrl(school.slug).replace('https://','');const state=row?.status==='configured'?'ok':'pending';const stateText=row?.status==='configured'?'Tovuti imesanidiwa':'Tovuti inaandaliwa moja kwa moja';return <section className="sh-panel sh-sites-panel"><div className="sh-panel-title"><h2>Website ya kampasi</h2><p>Shule zote za kampasi zinatumia anwani moja.</p></div><a className="sh-site-link" href={schoolSiteUrl(school.slug)} target="_blank" rel="noreferrer"><span><b>{school.name}</b><small>{hostname}</small><em className={'sh-site-state '+state}>{stateText}</em></span><ArrowUpRight size={17}/></a></section>}
+function SchoolSites({school,levels}:{school:R|null;levels:string[]}){
+ const [row,setRow]=useState<R|null>(null)
+ const [loading,setLoading]=useState(false)
+ const [message,setMessage]=useState('')
+ const [error,setError]=useState('')
+ const loadStatus=useCallback(async()=>{
+  if(!school)return
+  const {data,error:e}=await supabase.from('school_domains')
+   .select('hostname,status,last_error,updated_at')
+   .eq('school_id',school.id).maybeSingle()
+  if(e)throw e
+  setRow(data??null)
+ },[school])
+ useEffect(()=>{
+  let live=true
+  void loadStatus().catch(e=>{if(live)setError(e instanceof Error?e.message:'Imeshindikana kusoma hali ya tovuti.')})
+  return()=>{live=false}
+ },[loadStatus])
+ if(!school||!levels.length)return null
+ const hostname=row?.hostname||schoolSiteUrl(school.slug).replace('https://','')
+ const configured=row?.status==='configured'
+ const failed=row?.status==='failed'
+ const state=configured?'ok':'pending'
+ const stateText=configured?'DNS na Cloudflare Pages vimesanidiwa':failed?'Usanidi wa tovuti umeshindwa':'Tovuti bado haijasanidiwa'
+ const provision=async()=>{
+  setLoading(true);setError('');setMessage('')
+  try{
+   const {data,error:invokeError}=await supabase.functions.invoke('provision-school-sites',{body:{school_id:school.id}})
+   let details:any=data
+   if(invokeError){
+    try{
+     const response=invokeError.context?.clone?.()
+     if(response)details=await response.json()
+    }catch{}
+    throw new Error(details?.message||details?.domains?.[0]?.message||invokeError.message||'Imeshindikana kuanzisha tovuti.')
+   }
+   if(!details?.success){
+    throw new Error(details?.message||details?.domains?.[0]?.message||'Usanidi wa tovuti haujakamilika.')
+   }
+   setMessage(details.message||'DNS na anwani ya tovuti zimewekwa.')
+   await loadStatus()
+  }catch(e){
+   const text=e instanceof Error?e.message:'Imeshindikana kuanzisha tovuti.'
+   setError(text)
+   try{await loadStatus()}catch{}
+  }finally{setLoading(false)}
+ }
+ return <section className="sh-panel sh-sites-panel">
+  <div className="sh-sites-head">
+   <div className="sh-panel-title"><h2>Tovuti ya shule</h2><p>Anwani ya umma ya shule hii. Kila shule ina tovuti yake.</p></div>
+   <em className={'sh-site-state '+state}>{stateText}</em>
+  </div>
+  <div className="sh-site-main">
+   <div className="sh-site-main__info"><span className="sh-site-main__icon"><School size={20}/></span><div><b>{school.name}</b><small>{hostname}</small></div></div>
+   <div className="sh-site-main__actions">
+    {configured&&<a className="sh-secondary" href={schoolSiteUrl(school.slug)} target="_blank" rel="noreferrer">Fungua tovuti <ArrowUpRight size={16}/></a>}
+    <button type="button" className="sh-primary" onClick={provision} disabled={loading}>
+     <Activity size={16}/>{loading?'Inasanidi…':configured?'Sanidi tena / Hakiki':failed?'Jaribu tena':'Tengeneza tovuti'}
+    </button>
+   </div>
+  </div>
+  {message&&<p className="sh-site-feedback success" role="status">{message} HTTPS inaweza kuchukua muda kuanza kufanya kazi.</p>}
+  {error&&<div className="sh-site-feedback error" role="alert">{error}</div>}
+  {row?.last_error&&<details className="sh-site-diagnostic"><summary>Maelezo ya hitilafu ya mwisho</summary><p>{row.last_error}</p></details>}
+ </section>
+}
 function Brand(){return <div className="sh-brand"><span><GraduationCap size={23}/></span><b>Shule<span>Hub</span></b></div>}
 function PanelTitle({title,subtitle}:{title:string;subtitle:string}){return <div className="sh-panel-title"><h2>{title}</h2><p>{subtitle}</p></div>}
 function Dashboard({school,branches,go}:{school:R;branches:R[];go:(p:Page)=>void}){
