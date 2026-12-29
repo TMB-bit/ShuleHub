@@ -178,6 +178,32 @@ Deno.serve(async (req) => {
           }
         }
       }
+      if (["POST", "PATCH"].includes(method) && resource === "timetable_entries") {
+        const rows = Array.isArray(parsed) ? parsed : [parsed];
+        for (const row of rows) {
+          if (!row?.class_id || !row?.subject_id) throw new Error("Chagua darasa na somo.");
+          const [{ data: classRow }, { data: subjectRow }] = await Promise.all([
+            admin.from("classes").select("id,level").eq("id", row.class_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
+            admin.from("subjects").select("id,level").eq("id", row.subject_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
+          ]);
+          if (!classRow || !subjectRow || classRow.level !== subjectRow.level) {
+            throw new Error("Darasa na somo lazima viwe vya shule, tawi na ngazi moja.");
+          }
+          if (row.teacher_id) {
+            const [{ data: teacher }, { data: assignment }] = await Promise.all([
+              admin.from("teachers").select("id").eq("id", row.teacher_id)
+                .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id)
+                .eq("status", "active").maybeSingle(),
+              admin.from("teacher_subjects").select("id").eq("teacher_id", row.teacher_id)
+                .eq("class_id", row.class_id).eq("subject_id", row.subject_id)
+                .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
+            ]);
+            if (!teacher || !assignment) throw new Error("Mwalimu lazima awe hai na amepangiwa darasa na somo hili.");
+          }
+        }
+      }
       if (method === "POST") {
         const rows = (Array.isArray(parsed) ? parsed : [parsed]).map(normalize);
         if (staff.role === "teacher" && resource === "exam_results") {
