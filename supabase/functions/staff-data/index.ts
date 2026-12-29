@@ -15,8 +15,11 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 });
 
 const READ_TABLES = new Set([
-  "schools", "branches", "branch_levels", "school_domains", "students", "teachers", "classes",
-  "subjects", "teacher_subjects", "student_enrollments", "attendance", "exams", "exam_results", "timetable_entries",
+  "schools", "branches", "branch_levels", "school_domains", "academic_years",
+  "students", "teachers", "classes", "subjects", "teacher_subjects", "student_enrollments",
+  "attendance", "exams", "exam_results", "timetable_entries", "class_combinations",
+  "combination_subjects", "result_requests", "result_request_subjects",
+  "result_request_students", "exam_result_audit", "staff_notifications",
 ]);
 const SECRETARY_WRITE = new Set([
   "branches", "students", "teachers", "classes", "subjects", "teacher_subjects", "attendance",
@@ -153,18 +156,21 @@ Deno.serve(async (req) => {
         }
         return row;
       };
-      if (method === "POST" && resource === "student_enrollments") {
+      if (["POST", "PATCH"].includes(method) && resource === "student_enrollments") {
         const rows = Array.isArray(parsed) ? parsed : [parsed];
         for (const row of rows) {
-          if (!row?.class_id || !row?.academic_year_id || !row?.student_id) {
+          const studentId = row.student_id;
+          const classId = row.class_id;
+          const yearId = row.academic_year_id;
+          if (!studentId || !classId || !yearId) {
             throw new Error("Mwanafunzi, darasa na mwaka wa masomo vinahitajika.");
           }
           const [{ data: student }, { data: classRow }, { data: academicYear }] = await Promise.all([
-            admin.from("students").select("id").eq("id", row.student_id)
+            admin.from("students").select("id").eq("id", studentId)
               .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
-            admin.from("classes").select("id").eq("id", row.class_id)
+            admin.from("classes").select("id").eq("id", classId)
               .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
-            admin.from("academic_years").select("id").eq("id", row.academic_year_id)
+            admin.from("academic_years").select("id").eq("id", yearId)
               .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
           ]);
           if (!student || !classRow || !academicYear) {
