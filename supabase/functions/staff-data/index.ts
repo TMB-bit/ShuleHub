@@ -22,7 +22,7 @@ const SECRETARY_WRITE = new Set([
   "branches", "students", "teachers", "classes", "subjects", "teacher_subjects", "attendance",
   "exams", "exam_results", "timetable_entries",
 ]);
-const TEACHER_WRITE = new Set(["attendance", "exam_results", "staff_notifications"]);
+const TEACHER_WRITE = new Set(["attendance", "exam_results", "staff_notifications", "teachers"]);
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -55,6 +55,9 @@ Deno.serve(async (req) => {
     if (!allowed) return json({ error: "Huna ruhusa ya kubadilisha taarifa hii." }, 403);
     if (staff.role === "teacher" && resource === "staff_notifications" && !["PATCH", "DELETE"].includes(method)) {
       return json({ error: "Mwalimu anaweza kusasisha au kufuta arifa zake tu." }, 403);
+    }
+    if (staff.role === "teacher" && resource === "teachers" && method !== "PATCH") {
+      return json({ error: "Mwalimu anaweza kusasisha wasifu wake tu." }, 403);
     }
   }
 
@@ -95,9 +98,10 @@ Deno.serve(async (req) => {
     if (resource === "result_request_students") params.set("teacher_id", "eq." + staff.teacher_id);
     if (resource === "result_request_subjects" || resource === "result_requests" || resource === "exam_results") {
       const { data: assignments } = await admin.from("result_request_students")
-        .select("request_subject_id").eq("teacher_id", staff.teacher_id)
+        .select("request_subject_id,student_id").eq("teacher_id", staff.teacher_id)
         .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id);
       const subjectIds = [...new Set((assignments ?? []).map((item: any) => item.request_subject_id).filter(Boolean))];
+      const assignedStudentIds = [...new Set((assignments ?? []).map((item: any) => item.student_id).filter(Boolean))];
       if (resource === "result_request_subjects") {
         params.set("id", subjectIds.length ? "in.(" + subjectIds.join(",") + ")" : "eq.00000000-0000-0000-0000-000000000000");
       } else {
@@ -110,6 +114,7 @@ Deno.serve(async (req) => {
           params.set("id", requestIds.length ? "in.(" + requestIds.join(",") + ")" : "eq.00000000-0000-0000-0000-000000000000");
         } else {
           params.set("result_request_subject_id", subjectIds.length ? "in.(" + subjectIds.join(",") + ")" : "eq.00000000-0000-0000-0000-000000000000");
+          params.set("student_id", assignedStudentIds.length ? "in.(" + assignedStudentIds.join(",") + ")" : "eq.00000000-0000-0000-0000-000000000000");
         }
       }
     }
@@ -139,6 +144,12 @@ Deno.serve(async (req) => {
         if (resource === "exam_results") {
           row.entered_by = staff.owner_user_id;
           row.entered_by_staff_id = staff.id;
+        }
+        if (resource === "teachers" && staff.role === "teacher") {
+          const allowed = new Set(["first_name", "last_name", "email", "phone"]);
+          for (const key of Object.keys(row)) {
+            if (!allowed.has(key) && !["school_id", "branch_id"].includes(key)) delete row[key];
+          }
         }
         return row;
       };
@@ -176,6 +187,12 @@ Deno.serve(async (req) => {
         if (resource === "exam_results") {
           parsed.entered_by = staff.owner_user_id;
           parsed.entered_by_staff_id = staff.id;
+        }
+        if (resource === "teachers" && staff.role === "teacher") {
+          const allowed = new Set(["first_name", "last_name", "email", "phone"]);
+          for (const key of Object.keys(parsed)) {
+            if (!allowed.has(key)) delete parsed[key];
+          }
         }
         body = JSON.stringify(parsed);
       }
