@@ -38,7 +38,7 @@ export type SchoolDocumentCommand = {
   limit?: number;
 };
 
-export function useMongoSchoolContent(
+export function invokeMongoSchoolContent(
   client: SupabaseClient,
   command: SchoolDocumentCommand,
   options?: InvokeOptions,
