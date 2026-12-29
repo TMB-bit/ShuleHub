@@ -917,6 +917,48 @@ tbody tr:hover {
   text-decoration: none;
 }
 
+.sh-site-feedback {
+  padding: 12px 14px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.sh-site-feedback.success {
+  background: #EAF5F0;
+  color: #1B7F5A;
+}
+
+.sh-site-feedback.error {
+  background: #FDECEA;
+  color: #A93226;
+}
+
+.sh-site-diagnostic {
+  border: 1px solid #F2D9D6;
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: #8E3B32;
+  font-size: 11px;
+}
+
+.sh-site-diagnostic summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.sh-site-diagnostic p {
+  margin: 8px 0 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.sh-site-main__actions button:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
 @media (max-width: 760px) {
   .sh-site-grid { grid-template-columns: 1fr; }
   .sh-site-main { flex-direction: column; align-items: stretch; }
