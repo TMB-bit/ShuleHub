@@ -89,7 +89,28 @@ Deno.serve(async (req) => {
     if (resource === "teachers") params.set("id", "eq." + staff.teacher_id);
     if (resource === "teacher_subjects") params.set("teacher_id", "eq." + staff.teacher_id);
     if (resource === "timetable_entries") params.set("teacher_id", "eq." + staff.teacher_id);
-    if (resource === "exam_results") params.set("entered_by_staff_id", "eq." + staff.id);
+    if (resource === "result_request_students") params.set("teacher_id", "eq." + staff.teacher_id);
+    if (resource === "result_request_subjects" || resource === "result_requests" || resource === "exam_results") {
+      const { data: assignments } = await admin.from("result_request_students")
+        .select("request_subject_id").eq("teacher_id", staff.teacher_id)
+        .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id);
+      const subjectIds = [...new Set((assignments ?? []).map((item: any) => item.request_subject_id).filter(Boolean))];
+      if (resource === "result_request_subjects") {
+        params.set("id", subjectIds.length ? "in.(" + subjectIds.join(",") + ")" : "eq.00000000-0000-0000-0000-000000000000");
+      } else {
+        const { data: requestSubjects } = subjectIds.length
+          ? await admin.from("result_request_subjects").select("id,request_id")
+              .in("id", subjectIds).eq("school_id", staff.school_id).eq("branch_id", staff.branch_id)
+          : { data: [] };
+        if (resource === "result_requests") {
+          const requestIds = [...new Set((requestSubjects ?? []).map((item: any) => item.request_id).filter(Boolean))];
+          params.set("id", requestIds.length ? "in.(" + requestIds.join(",") + ")" : "eq.00000000-0000-0000-0000-000000000000");
+        } else {
+          params.set("result_request_subject_id", subjectIds.length ? "in.(" + subjectIds.join(",") + ")" : "eq.00000000-0000-0000-0000-000000000000");
+        }
+      }
+    }
+    if (resource === "staff_notifications") params.set("recipient_staff_id", "eq." + staff.id);
     if (resource === "attendance") params.set("marked_by_staff_id", "eq." + staff.id);
   }
 
