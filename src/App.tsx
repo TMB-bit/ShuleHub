@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { FormEvent, ReactNode } from 'react'
 import { Activity, ArrowUpRight,  Building2, Check, ChevronDown, GraduationCap, LayoutDashboard, LogOut, Menu, Plus, Search, Settings, ShieldCheck, School, Users, UserPlus, X } from 'lucide-react'
-import { supabase, isSupabaseConfigured } from './lib/supabase'
+import { supabase, isSupabaseConfigured, schoolLogoUrl } from './lib/supabase'
 import Overview from './Overview'
 import SchoolProfile from './SchoolProfile'
 import SubjectsManager from './SubjectsManager'
@@ -44,6 +44,12 @@ export default function App(){
  const [secretaryForm,setSecretaryForm]=useState({display_name:'',password:'',branch:'',role:'secretary',teacher_id:''}),[secretaryAccounts,setSecretaryAccounts]=useState<R[]>([]),[editingSecretary,setEditingSecretary]=useState(''),[staffTeachers,setStaffTeachers]=useState<R[]>([])
  const [switchOpen,setSwitchOpen]=useState(false),[schoolList,setSchoolList]=useState<R[]>([])
  const role=members.find(m=>m.school_id===school?.id)?.role??'school_owner',canManage=role!=='teacher'
+ useEffect(()=>{
+  const schoolName=school?.name||'ShuleHub'
+  document.title=`${schoolName} | ShuleHub`
+  const icon=document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+  if(icon)icon.href=schoolLogoUrl(school?.logo_path)
+ },[school])
  const flash=(s:string)=>{setNotice(s);window.setTimeout(()=>setNotice(''),4000)}
  const load=useCallback(async(uid:string)=>{
   const [p,m]=await Promise.all([supabase.from('profiles').select('*').eq('id',uid).maybeSingle(),supabase.from('memberships').select('*,schools(*)').eq('user_id',uid).eq('status','active')])
@@ -82,7 +88,9 @@ export default function App(){
  const createSchool=async(data:Record<string,any>)=>{setBusy(true);setError('');try{
   const rootSlug=baseSlug(data.slug||data.name);
   if(!rootSlug)throw new Error('Anwani fupi ya shule haijakaa sawa.');
-  if(data.logo&&data.logo.size>5*1024*1024)throw new Error('Logo lazima iwe na ukubwa chini ya 5 MB.');
+  if(data.logo&&(data.logo.size>2*1024*1024||!['image/jpeg','image/png','image/webp'].includes(data.logo.type))) {
+    throw new Error('Logo lazima iwe JPG, PNG au WebP na isiwe kubwa kuliko MB 2.');
+  }
   const campus=await supabase.rpc('create_campus_with_owner',{
     p_name:data.name,
     p_slug:rootSlug,
@@ -96,9 +104,31 @@ export default function App(){
     p_logo_path:null,
   });
   if(campus.error)throw campus.error;
+
+  let logoNotice='';
+  if(data.logo&&campus.data) {
+    try {
+      const {data:schoolRows,error:schoolError}=await supabase.from('schools')
+        .select('id').eq('campus_id',campus.data);
+      if(schoolError)throw schoolError;
+      const extension=data.logo.type==='image/png'?'png':data.logo.type==='image/webp'?'webp':'jpg';
+      for(const item of schoolRows??[]) {
+        const path=`${item.id}/logo.${extension}`;
+        const {error:uploadError}=await supabase.storage.from('school-logos').upload(path,data.logo,{
+          cacheControl:'3600',upsert:true,contentType:data.logo.type,
+        });
+        if(uploadError)throw uploadError;
+        const {error:updateError}=await supabase.from('schools').update({logo_path:path}).eq('id',item.id);
+        if(updateError)throw updateError;
+      }
+    } catch(logoError) {
+      console.error('School logo upload failed:',logoError);
+      logoNotice=' Logo haikuhifadhiwa; unaweza kuiweka baadaye kwenye Taarifa za shule.';
+    }
+  }
   await load(session.user.id);
   setSchoolLevels(data.levels);
-  flash('Kampasi na '+data.levels.length+' ngazi za shule zimesajiliwa kikamilifu.')
+  flash('Kampasi na '+data.levels.length+' ngazi za shule zimesajiliwa kikamilifu.'+logoNotice)
  }catch(e){const message=(e as any)?.message||'Usajili umeshindikana.';setError(/duplicate key|schools_slug_key|unique constraint/i.test(message)?'Anwani hii tayari imetumika. Tafadhali chagua anwani nyingine.':message)}finally{setBusy(false)}}
  const completeCampus=async(data:any)=>{
   if(!school)return;

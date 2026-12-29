@@ -208,7 +208,7 @@ export default function CampusRegisterWizard({
               value={form.name}
               onChange={(e) => handleNameChange(e.target.value)}
               placeholder={
-                isSingleLevel ? 'Mfano: PERAMIHO' : 'Mfano: PERAMIHO GROUP'
+                isSingleLevel ? 'Mfano: SHULE YAKO' : 'Mfano: KIKUNDI CHA SHULE'
               }
             />
             <small className="sh-auth-hint">
