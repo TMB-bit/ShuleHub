@@ -58,6 +58,9 @@ Deno.serve(async (req) => {
       .eq("token_hash", await digest(token)).is("revoked_at", null).gt("expires_at", new Date().toISOString()).maybeSingle();
     const staff = data?.staff_accounts as any;
     if (!data || !staff || staff.status !== "active") return null;
+    const school = staff.schools as any;
+    if (!school || !["active", "trial"].includes(school.status)) return null;
+    if (school.status === "trial" && school.trial_ends_at && new Date(school.trial_ends_at).getTime() <= Date.now()) return null;
     await admin.from("staff_sessions").update({ last_seen_at: new Date().toISOString() }).eq("id", data.id);
     return { sessionId: data.id, ...staff };
   }
