@@ -4,7 +4,7 @@ import CampusCompleteForm from './components/auth/CampusCompleteForm'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { FormEvent, ReactNode } from 'react'
-import { Activity, ArrowUpRight, BookOpen, Building2, Check, ChevronDown, GraduationCap, LayoutDashboard, LogOut, Menu, Plus, Search, Settings, ShieldCheck, School, Users, UserPlus, X } from 'lucide-react'
+import { Activity, ArrowUpRight,  Building2, Check, ChevronDown, GraduationCap, LayoutDashboard, LogOut, Menu, Plus, Search, Settings, ShieldCheck, School, Users, UserPlus, X } from 'lucide-react'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import Overview from './Overview'
 import SchoolProfile from './SchoolProfile'
@@ -26,7 +26,6 @@ const nav:{id:Page;label:string;icon:ReactNode;group:string}[]=[
 const title:Record<Page,string>={dashboard:'Muhtasari',sites:'Tovuti ya shule',branches:'Kampasi na matawi',students:'Wanafunzi',teachers:'Walimu',classes:'Madarasa',subjects:'Masomo',attendance:'Mahudhurio',exams:'Mitihani',results:'Matokeo ya mitihani',timetable:'Ratiba ya masomo',team:'Akaunti za Secretary',settings:'Taarifa za shule'}
 const slug=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')
 const baseSlug=(s:string)=>slug(s).replace(/(?:-(?:primary|secondary|advanced|high|school|schools|o-level|a-level|ordinary-level))+$/g,'')||slug(s)
-const levelNames:Record<string,string>={primary:'Primary',secondary:'Secondary / O-Level',advanced:'Advanced / A-Level'}
 const schoolSiteUrl=(schoolSlug:string)=>`https://${schoolSlug}.shulehub.us.ci`
 const date=(s?:string)=>s?new Date(s).toLocaleDateString('sw-TZ',{day:'numeric',month:'short',year:'numeric'}):'—'
 const isStrongPassword=(value:string)=>value.length>=8
