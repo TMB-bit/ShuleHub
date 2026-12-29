@@ -23,7 +23,7 @@ export default function SchoolProfile({school,role,branches,refresh}:Props) {
  const [notice,setNotice] = useState('')
  const [logoFile,setLogoFile] = useState<File|null>(null)
  const [logoPreview,setLogoPreview] = useState('')
- useEffect(() => { queueMicrotask(() => { const next:Row={}; fields.forEach(k => next[k]=school?.[k] ?? ''); setForm(next) }) },[school])
+ useEffect(() => { queueMicrotask(() => { const next:Row={}; fields.forEach(k => next[k]=school?.[k] ?? ''); setForm(next); setLogoFile(null) }) },[school])
  useEffect(() => {
   if(!logoFile){setLogoPreview('');return}
   const url=URL.createObjectURL(logoFile)
