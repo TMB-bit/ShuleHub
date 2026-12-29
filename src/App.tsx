@@ -41,6 +41,7 @@ export default function App(){
  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[rows,setRows]=useState<R[]>([]),[search,setSearch]=useState('')
  const [modal,setModal]=useState(false),[form,setForm]=useState<R>({}),[register,setRegister]=useState(false),[completeProfile,setCompleteProfile]=useState(false)
  const [passwordRecovery,setPasswordRecovery]=useState(false),[newPassword,setNewPassword]=useState(''),[confirmNewPassword,setConfirmNewPassword]=useState('')
+ const [authLinkError,setAuthLinkError]=useState('')
  const [schoolForm,setSchoolForm]=useState({name:'',slug:'',type:'group',ownership:'government',levels:[] as string[],logo:null as File|null,country:'Tanzania',region:'',district:'',address:'',phone:'',email:''})
  const [schoolLevels,setSchoolLevels]=useState<string[]>([])
  const [secretaryForm,setSecretaryForm]=useState({display_name:'',password:'',branch:'',role:'secretary',teacher_id:''}),[secretaryAccounts,setSecretaryAccounts]=useState<R[]>([]),[editingSecretary,setEditingSecretary]=useState(''),[staffTeachers,setStaffTeachers]=useState<R[]>([])
@@ -58,9 +59,69 @@ export default function App(){
  },[])
  const authenticateSession=useCallback(async(s:any)=>{const {data,error:e}=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();if(e)throw e;if(data.currentLevel!==data.nextLevel){const {data:factors,error:factorError}=await supabase.auth.mfa.listFactors();if(factorError)throw factorError;const factor=factors.totp.find((item:any)=>item.status==='verified');if(!factor)throw new Error('Akaunti inahitaji MFA lakini hakuna TOTP iliyothibitishwa. Wasiliana na msimamizi.');setMfaFactorId(factor.id);setMfaRequired(true);return}setMfaRequired(false);setMfaFactorId('');await load(s.user.id)},[load])
  const verifyMfa=async(e:FormEvent)=>{e.preventDefault();if(!/^\d{6}$/.test(mfaCode)){setError('Weka namba 6 za uthibitisho kutoka Authenticator.');return}setBusy(true);setError('');try{const {error:e}=await supabase.auth.mfa.challengeAndVerify({factorId:mfaFactorId,code:mfaCode});if(e)throw e;setMfaRequired(false);setMfaCode('');if(session)await load(session.user.id)}catch(e){setError(e instanceof Error?e.message:'MFA imeshindikana. Jaribu tena.')}finally{setBusy(false)}}
- useEffect(()=>{let live=true;if(!isSupabaseConfigured){queueMicrotask(()=>setLoading(false));return}
-  const {data:{subscription}}=supabase.auth.onAuthStateChange((event,s)=>{if(!live)return;if(event==='PASSWORD_RECOVERY'){setSession(s);setPasswordRecovery(true);return}if(s){window.setTimeout(()=>{void authenticateSession(s).catch(e=>setError(e.message))},0);if(event==='SIGNED_IN'){window.setTimeout(()=>{void supabase.functions.invoke('send-welcome-email').then(({error})=>{if(error)console.warn('Welcome email:',error.message)})},0)}}else{setPasswordRecovery(false);setMfaRequired(false);setMfaFactorId('');setSchool(null);setBranches([]);setMembers([]);setRegister(false)}})
-  supabase.auth.getSession().then(async({data,error:e})=>{if(!live)return;if(e)setError(e.message);const path=window.location.pathname;const isAuthCallback=path==='/auth/callback';const isResetPath=path==='/auth/reset-password';const isRecoveryRedirect=isResetPath||new URLSearchParams(window.location.search).get('reset-password')==='1';setSession(data.session);if(isAuthCallback&&data.session){history.replaceState({},'','/');setRegister(true)}if(isRecoveryRedirect){if(data.session){setPasswordRecovery(true)}else{setError('Kiungo cha kubadilisha password hakijathibitishwa au kimeisha muda. Omba kiungo kipya kupitia “Umesahau password?”.')}}setLoading(false)})
+ useEffect(()=>{
+  let live=true
+  if(!isSupabaseConfigured){queueMicrotask(()=>setLoading(false));return}
+  const {data:{subscription}}=supabase.auth.onAuthStateChange((event,s)=>{
+   if(!live)return
+   if(event==='PASSWORD_RECOVERY'&&s){
+    setSession(s)
+    setPasswordRecovery(true)
+    setRegister(false)
+    setAuthLinkError('')
+    setError('')
+    return
+   }
+   if(s){
+    setSession(s)
+    window.setTimeout(()=>{void authenticateSession(s).catch(e=>setError(e.message||'Imeshindikana kuthibitisha session.'))},0)
+    if(event==='SIGNED_IN'){
+     window.setTimeout(()=>{void supabase.functions.invoke('send-welcome-email').then(({error})=>{if(error)console.warn('Welcome email:',error.message)})},0)
+    }
+   }else{
+    setPasswordRecovery(false)
+    setMfaRequired(false)
+    setMfaFactorId('')
+    setSchool(null)
+    setBranches([])
+    setMembers([])
+    setRegister(false)
+   }
+  })
+  const initializeAuth=async()=>{
+   try{
+    const {data,error:sessionError}=await supabase.auth.getSession()
+    if(!live)return
+    if(sessionError)throw sessionError
+    const path=window.location.pathname.replace(/\\/+$/,'')||'/'
+    const query=new URLSearchParams(window.location.search)
+    const hash=new URLSearchParams(window.location.hash.replace(/^#/,''))
+    const authError=query.get('error_description')||hash.get('error_description')
+    setSession(data.session)
+    if(authError){
+     setAuthLinkError(decodeURIComponent(authError.replace(/\\+/g,' ')))
+    }else if(path==='/auth/reset-password'||query.get('type')==='recovery'||hash.get('type')==='recovery'){
+     if(data.session){
+      setPasswordRecovery(true)
+      setRegister(false)
+     }else{
+      setAuthLinkError('Kiungo cha kuweka password mpya hakijathibitishwa au kimeisha muda. Omba kiungo kipya kisha kifungue tena.')
+     }
+    }else if(path==='/auth/callback'){
+     if(data.session){
+      history.replaceState({},'','/')
+      await authenticateSession(data.session)
+     }else{
+      setAuthLinkError('Kiungo cha uthibitisho hakijakamilika. Omba email mpya ya uthibitisho kisha ujaribu tena.')
+     }
+    }
+   }catch(err){
+    if(live)setAuthLinkError(err instanceof Error?err.message:'Imeshindikana kuthibitisha kiungo. Tafadhali omba kingine.')
+   }finally{
+    if(live)setLoading(false)
+   }
+  }
+  void initializeAuth()
   return()=>{live=false;subscription.unsubscribe()}
  },[authenticateSession])
  const refresh=useCallback(async()=>{
@@ -135,10 +196,12 @@ export default function App(){
  const display=profile?.full_name||session?.user?.user_metadata?.full_name||session?.user?.email||'Mtumiaji',initials=display.split(' ').map((s:string)=>s[0]).slice(0,2).join('').toUpperCase()
  const go=(p:Page)=>{if(!(['dashboard','sites','branches','subjects','team','settings'] as Page[]).includes(p))return;setPage(p);setSearch('');setMobile(false);setModal(false)}
  if(loading)return <div className="sh-loading"><Brand/><span>Inapakia mfumo salama…</span></div>
+ if(authLinkError)return <AuthShell language='sw' eyebrow='UTHIBITISHO WA AKAUNTI' title='Kiungo hakijakamilika' subtitle='Tunahitaji uthibitisho mpya ili kulinda akaunti yako.'><p className="sh-auth-alert sh-auth-alert--error">{authLinkError}</p><button type="button" className="sh-auth-btn sh-auth-btn--primary" onClick={()=>{setAuthLinkError('');setError('');history.replaceState({},'','/')}}>Rudi kwenye ukurasa wa kuingia</button></AuthShell>
  if(mfaRequired)return <div className="sh-auth-bg sh-core-auth"><form className="sh-register-card" onSubmit={verifyMfa}><Brand/><span className="sh-eyebrow">UTHIBITISHO WA ZIADA</span><h1>Thibitisha kuingia</h1><p>Weka namba 6 kutoka kwenye programu yako ya Authenticator ili kuendelea kwenye ShuleHub.</p><label>Namba ya uthibitisho<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={mfaCode} onChange={e=>setMfaCode(e.target.value.replace(/\D/g,'').slice(0,6))} placeholder="000000"/></label>{error&&<div className="sh-alert error">{error}</div>}<button className="sh-primary full" disabled={busy||mfaCode.length!==6}>{busy?'Inathibitisha…':'Thibitisha na endelea'}</button><button type="button" className="sh-logout" onClick={signOut}>Ghairi na toka</button></form></div>
 if(completeProfile&&school)return <AuthShell language='sw' eyebrow='KUKAMILISHA TAARIFA' title='Kamilisha taarifa za shule' subtitle='Hatua moja tu, kisha unaweza kuingia kwenye Dashboard.' wide><CampusCompleteForm schoolName={school.name} levels={schoolLevels} onSubmit={completeCampus} busy={busy} error={error}/></AuthShell>
-if(register)return <AuthShell language='sw' eyebrow='USAJILI WA KAMPASI' title='Sajili kampasi yako' subtitle='Hatua chache tu, kisha unaweza kuendelea.' wide><CampusRegisterWizard userEmail={session.user.email??''} form={schoolForm} setForm={setSchoolForm} baseSlug={baseSlug} onSubmit={createSchool} onSignOut={signOut} busy={busy} error={error}/></AuthShell>
- if(passwordRecovery)return <AuthShell language='sw' eyebrow='USALAMA WA AKAUNTI' title='Weka password mpya' subtitle='Tengeneza password mpya ili uendelee kutumia ShuleHub.'><form className="sh-auth-register" onSubmit={async(e)=>{e.preventDefault();setError('');if(newPassword.length<8){setError(passwordRule);return}if(newPassword!==confirmNewPassword){setError('Password hazifanani.');return}setBusy(true);try{const {error:e}=await supabase.auth.updateUser({password:newPassword});if(e)throw e;setPasswordRecovery(false);setNewPassword('');setConfirmNewPassword('');history.replaceState({},'','/');flash('Password imebadilishwa kikamilifu. Sasa unaweza kuendelea.');if(session)await authenticateSession(session)}catch(err){setError(err instanceof Error?err.message:'Imeshindikana kubadilisha password.')}finally{setBusy(false)}}}><div className="sh-auth-field"><label htmlFor="new-password">Password mpya</label><input id="new-password" type="password" autoComplete="new-password" minLength={8} required value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="Weka password mpya"/></div><div className="sh-auth-field"><label htmlFor="confirm-new-password">Thibitisha password mpya</label><input id="confirm-new-password" type="password" autoComplete="new-password" minLength={8} required value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} placeholder="Rudia password mpya"/></div>{error&&<div className="sh-auth-alert sh-auth-alert--error">{error}</div>}<button className="sh-auth-btn sh-auth-btn--primary" disabled={busy}>{busy?'Inahifadhi…':'Badilisha password'}</button></form></AuthShell>
+ if(passwordRecovery)return <AuthShell language='sw' eyebrow='USALAMA WA AKAUNTI' title='Weka password mpya' subtitle='Tengeneza password mpya ili uendelee kutumia ShuleHub.'><form className="sh-auth-register" onSubmit={async(e)=>{e.preventDefault();setError('');if(newPassword.length<8){setError(passwordRule);return}if(newPassword!==confirmNewPassword){setError('Password hazifanani.');return}setBusy(true);try{const {error:e}=await supabase.auth.updateUser({password:newPassword});if(e)throw e;setPasswordRecovery(false);setRegister(false);setAuthLinkError('');setNewPassword('');setConfirmNewPassword('');history.replaceState({},'','/');flash('Password imebadilishwa kikamilifu. Sasa unaweza kuendelea.');if(session)await authenticateSession(session)}catch(err){setError(err instanceof Error?err.message:'Imeshindikana kubadilisha password.')}finally{setBusy(false)}}}><div className="sh-auth-field"><label htmlFor="new-password">Password mpya</label><input id="new-password" type="password" autoComplete="new-password" minLength={8} required value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="Weka password mpya"/></div><div className="sh-auth-field"><label htmlFor="confirm-new-password">Thibitisha password mpya</label><input id="confirm-new-password" type="password" autoComplete="new-password" minLength={8} required value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} placeholder="Rudia password mpya"/></div>{error&&<div className="sh-auth-alert sh-auth-alert--error">{error}</div>}<button className="sh-auth-btn sh-auth-btn--primary" disabled={busy}>{busy?'Inahifadhi…':'Badilisha password'}</button></form></AuthShell>
+
+ if(register)return <AuthShell language='sw' eyebrow='USAJILI WA KAMPASI' title='Sajili kampasi yako' subtitle='Hatua chache tu, kisha unaweza kuendelea.' wide><CampusRegisterWizard userEmail={session.user.email??''} form={schoolForm} setForm={setSchoolForm} baseSlug={baseSlug} onSubmit={createSchool} onSignOut={signOut} busy={busy} error={error}/></AuthShell>
  if(!session)return <Overview onSignIn={signIn} onEmailAuth={emailAuth} onForgotPassword={forgotPassword} busy={busy} error={error}/>
  if(role!=='school_owner')return <div className="sh-auth-bg sh-core-auth"><div className="sh-register-card"><Brand/><span className="sh-eyebrow">PORTAL SAHIHI</span><h1>{role==='secretary'?'Secretary Portal':'Teacher Portal'}</h1><p>ShuleHub kuu ni sehemu ya mmiliki wa shule. Akaunti yako inatumia portal yake maalumu.</p><a className="sh-primary full" href={role==='secretary'?'https://secretary.shulehub.us.ci':'https://teacher.shulehub.us.ci'}>Fungua portal yako <ArrowUpRight size={17}/></a><button type="button" className="sh-logout" onClick={signOut}><LogOut size={15}/> Toka kwenye akaunti</button></div></div>
  return <div className="sh-app sh-core-dashboard">
