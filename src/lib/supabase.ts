@@ -14,3 +14,12 @@ export const supabase = createClient(url, key, {
     flowType: 'implicit',
   },
 })
+
+/** Resolve a school's public logo from its stored object path or legacy absolute URL. */
+export function schoolLogoUrl(path?: string | null): string {
+  if (!path) return '/shulehub-logo.jpg'
+  const value = String(path).trim()
+  if (/^https?:\/\//i.test(value)) return value
+  const objectPath = value.replace(/^\/+/, '').replace(/^school-logos\//i, '')
+  return supabase.storage.from('school-logos').getPublicUrl(objectPath).data.publicUrl
+}
