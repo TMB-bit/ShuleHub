@@ -47,6 +47,20 @@ Deno.serve(async (req) => {
   };
 
   try {
+    if (body.action === "list_people") {
+      const { data: people, error } = await db.from("staff_accounts")
+        .select("id,display_name,role,teacher_id")
+        .eq("school_id", schoolId).eq("branch_id", branchId)
+        .eq("status", "active").neq("id", staffId)
+        .order("display_name", { ascending: true });
+      if (error) throw error;
+      await touch();
+      return json({ ok: true, people: (people ?? []).map((person: any) => ({
+        id: person.id, profile_id: person.id, full_name: person.display_name,
+        role: person.role, teacher_id: person.teacher_id,
+      })) });
+    }
+
     if (body.action === "create_conversation") {
       const participants = Array.isArray(body.participant_staff_ids)
         ? body.participant_staff_ids.map(String).filter((x: string) => x.length > 0)
