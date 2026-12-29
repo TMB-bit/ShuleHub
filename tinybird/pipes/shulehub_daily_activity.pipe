@@ -1,0 +1,21 @@
+DESCRIPTION >
+  Daily activity counts for one verified school branch. Query access is read-only.
+
+TOKEN "shulehub_dashboard" READ
+
+NODE daily_activity
+SQL >
+  %
+  SELECT
+    toDate(timestamp) AS day,
+    event_type,
+    entity_type,
+    count() AS total_events
+  FROM shulehub_activity
+  WHERE school_id = {{String(school_id)}}
+    AND branch_id = {{String(branch_id)}}
+    AND timestamp >= now() - INTERVAL {{Int32(days, 30)}} DAY
+  GROUP BY day, event_type, entity_type
+  ORDER BY day ASC, total_events DESC
+
+TYPE ENDPOINT
