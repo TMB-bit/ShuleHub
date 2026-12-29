@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
   async function staffFromToken(token: string) {
     if (!token || token.length < 30 || token.length > 200) return null;
     const { data } = await admin.from("staff_sessions")
-      .select("id,staff_id,expires_at,revoked_at,staff_accounts(id,owner_user_id,school_id,branch_id,role,teacher_id,display_name,status,schools(name,logo_path),branches(name))")
+      .select("id,staff_id,expires_at,revoked_at,staff_accounts(id,owner_user_id,school_id,branch_id,role,teacher_id,username,display_name,status,schools(name,logo_path,status,trial_ends_at),branches(name))")
       .eq("token_hash", await digest(token)).is("revoked_at", null).gt("expires_at", new Date().toISOString()).maybeSingle();
     const staff = data?.staff_accounts as any;
     if (!data || !staff || staff.status !== "active") return null;
@@ -100,11 +100,14 @@ Deno.serve(async (req) => {
       return json({ error: "Umejaribu mara nyingi. Subiri dakika 15 kisha ujaribu tena." }, 429);
     }
 
-    const { data: school } = await admin.from("schools").select("id").eq("slug", schoolCode)
+    const { data: school } = await admin.from("schools").select("id,status,trial_ends_at").eq("slug", schoolCode)
       .in("status", ["trial", "active"]).maybeSingle();
+    if (school?.status === "trial" && school.trial_ends_at && new Date(school.trial_ends_at).getTime() <= Date.now()) {
+      return json({ error: "Muda wa majaribio wa shule hii umeisha. Wasiliana na mmiliki wa shule." }, 403);
+    }
     const { data: staff } = school
       ? await admin.from("staff_accounts")
-          .select("id,owner_user_id,school_id,branch_id,role,teacher_id,username,display_name,status,schools(name,logo_path),branches(name)")
+          .select("id,owner_user_id,school_id,branch_id,role,teacher_id,username,display_name,status,schools(name,logo_path,status,trial_ends_at),branches(name)")
           .eq("school_id", school.id).eq("username", username).maybeSingle()
       : { data: null };
     const { data: credential } = staff
