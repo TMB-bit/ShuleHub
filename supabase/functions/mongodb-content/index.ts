@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
-import { MongoClient, ObjectId } from "npm:mongodb@6.12.0";
+import { MongoClient, ObjectId, type Db } from "npm:mongodb@6.12.0";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -9,7 +9,7 @@ const cors = {
 type Actor = { id: string; kind: "auth_user" | "staff"; role: string };
 type Namespace = "lesson-plans" | "curriculum-content" | "school-content" | "report-snapshots";
 const namespaces = new Set<Namespace>(["lesson-plans", "curriculum-content", "school-content", "report-snapshots"]);
-let mongoClientPromise: Promise<MongoClient> | null = null;
+let mongoDbPromise: Promise<Db> | null = null;
 
 function reply(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -78,27 +78,41 @@ function canWrite(role: string, ns: Namespace) {
   if (ns === "report-snapshots" || ns === "school-content") return isManager(role);
   return ["school_owner", "secretary", "teacher"].includes(role);
 }
-async function getMongoDb() {
+async function getMongoDb(): Promise<Db> {
   const uri = Deno.env.get("MONGODB_URI");
   if (!uri) throw new Error("MONGODB_URI_MISSING");
-  if (!mongoClientPromise) {
+
+  if (!mongoDbPromise) {
     const client = new MongoClient(uri, {
-      maxPoolSize: 10, minPoolSize: 0, maxIdleTimeMS: 30_000,
-      serverSelectionTimeoutMS: 10_000, connectTimeoutMS: 10_000,
+      maxPoolSize: 10,
+      minPoolSize: 0,
+      maxIdleTimeMS: 30_000,
+      serverSelectionTimeoutMS: 10_000,
+      connectTimeoutMS: 10_000,
     });
-    mongoClientPromise = client.connect().then(async (connected) => {
-      await connected.db("shule_hub").collection("school_content").createIndexes([
-        { key: { school_id: 1, branch_id: 1, namespace: 1, updated_at: -1 }, name: "tenant_namespace_updated_idx" },
-        { key: { school_id: 1, branch_id: 1, namespace: 1, deleted_at: 1 }, name: "tenant_namespace_deleted_idx" },
-      ]);
-      return connected.db("shule_hub");
-    }).catch((error) => {
-      mongoClientPromise = null;
-      throw error;
-    });
+
+    mongoDbPromise = client.connect()
+      .then(async (connected) => {
+        const db = connected.db("shule_hub");
+        await db.collection("school_content").createIndexes([
+          {
+            key: { school_id: 1, branch_id: 1, namespace: 1, updated_at: -1 },
+            name: "tenant_namespace_updated_idx",
+          },
+          {
+            key: { school_id: 1, branch_id: 1, namespace: 1, deleted_at: 1 },
+            name: "tenant_namespace_deleted_idx",
+          },
+        ]);
+        return db;
+      })
+      .catch((error) => {
+        mongoDbPromise = null;
+        throw error;
+      });
   }
-  const client = await mongoClientPromise;
-  return client.db("shule_hub");
+
+  return await mongoDbPromise;
 }
 
 Deno.serve(async (req: Request) => {
