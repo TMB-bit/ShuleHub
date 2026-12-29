@@ -22,7 +22,7 @@ const READ_TABLES = new Set([
   "result_request_students", "exam_result_audit", "staff_notifications",
 ]);
 const SECRETARY_WRITE = new Set([
-  "branches", "students", "teachers", "classes", "subjects", "teacher_subjects", "attendance",
+  "students", "teachers", "classes", "subjects", "teacher_subjects", "attendance",
   "exams", "exam_results", "timetable_entries", "student_enrollments",
 ]);
 const TEACHER_WRITE = new Set(["attendance", "staff_notifications", "teachers"]);
@@ -180,6 +180,69 @@ Deno.serve(async (req) => {
           ]);
           if (!assignment || !enrollment) {
             throw new Error("Unaweza kurekodi mahudhurio ya wanafunzi hai kwenye madarasa uliyopangiwa pekee.");
+          }
+        }
+      }
+      if (["POST", "PATCH"].includes(method) && resource === "teacher_subjects") {
+        const rows = Array.isArray(parsed) ? parsed : [parsed];
+        for (const row of rows) {
+          if (!row?.teacher_id || !row?.class_id || !row?.subject_id) {
+            throw new Error("Mwalimu, darasa na somo vinahitajika kwenye mgawanyo.");
+          }
+          const [{ data: teacher }, { data: classRow }, { data: subjectRow }] = await Promise.all([
+            admin.from("teachers").select("id").eq("id", row.teacher_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id)
+              .eq("status", "active").maybeSingle(),
+            admin.from("classes").select("id,level").eq("id", row.class_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
+            admin.from("subjects").select("id,level,is_offered").eq("id", row.subject_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
+          ]);
+          if (!teacher || !classRow || !subjectRow || !subjectRow.is_offered || classRow.level !== subjectRow.level) {
+            throw new Error("Mwalimu, darasa na somo lazima viwe hai na viwe vya shule, tawi na ngazi moja.");
+          }
+        }
+      }
+      if (["POST", "PATCH"].includes(method) && resource === "attendance") {
+        const rows = Array.isArray(parsed) ? parsed : [parsed];
+        for (const row of rows) {
+          if (!row?.student_id || !row?.class_id) throw new Error("Mwanafunzi na darasa vinahitajika kwenye mahudhurio.");
+          const { data: enrollment } = await admin.from("student_enrollments").select("id")
+            .eq("student_id", row.student_id).eq("class_id", row.class_id)
+            .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id)
+            .eq("status", "active").maybeSingle();
+          if (!enrollment) throw new Error("Mwanafunzi lazima awe active kwenye darasa hili na tawi hili.");
+        }
+      }
+      if (["POST", "PATCH"].includes(method) && resource === "exam_results") {
+        const rows = Array.isArray(parsed) ? parsed : [parsed];
+        for (const row of rows) {
+          if (!row?.student_id || !row?.exam_id || !row?.subject_id) {
+            throw new Error("Mwanafunzi, mtihani na somo vinahitajika kwenye matokeo.");
+          }
+          const [{ data: student }, { data: exam }, { data: subject }, { data: enrollment }] = await Promise.all([
+            admin.from("students").select("id").eq("id", row.student_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
+            admin.from("exams").select("id,level").eq("id", row.exam_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
+            admin.from("subjects").select("id,level").eq("id", row.subject_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
+            admin.from("student_enrollments").select("class_id").eq("student_id", row.student_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id)
+              .eq("status", "active").maybeSingle(),
+          ]);
+          if (!student || !exam || !subject || !enrollment || exam.level !== subject.level) {
+            throw new Error("Mwanafunzi, mtihani na somo lazima viwe ndani ya shule/tawi na ngazi zinazolingana.");
+          }
+          const { data: classRow } = await admin.from("classes").select("id,level")
+            .eq("id", enrollment.class_id).eq("school_id", staff.school_id)
+            .eq("branch_id", staff.branch_id).maybeSingle();
+          if (!classRow || classRow.level !== exam.level) {
+            throw new Error("Mwanafunzi lazima awe kwenye darasa la ngazi inayolingana na mtihani na somo.");
+          }
+          if (staff.role === "secretary" && row.marks != null &&
+              (!Number.isFinite(Number(row.marks)) || Number(row.marks) < 0 || Number(row.marks) > 100)) {
+            throw new Error("Alama lazima ziwe kati ya 0 na 100.");
           }
         }
       }
