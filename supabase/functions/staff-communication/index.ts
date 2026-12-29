@@ -24,12 +24,15 @@ Deno.serve(async (req) => {
   if (token.length < 30 || token.length > 200) return json({ error: "Staff session inahitajika." }, 401);
   const db = createClient(url, service, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data: session, error: sessionError } = await db.from("staff_sessions")
-    .select("id,staff_id,expires_at,revoked_at,staff_accounts(id,school_id,branch_id,role,display_name,status)")
+    .select("id,staff_id,expires_at,revoked_at,staff_accounts(id,school_id,branch_id,role,display_name,status,schools(status,trial_ends_at))")
     .eq("token_hash", await digest(token)).is("revoked_at", null)
     .gt("expires_at", new Date().toISOString()).maybeSingle();
   const staff = session?.staff_accounts as any;
-  if (sessionError || !session || !staff || staff.status !== "active") {
-    return json({ error: "Session imeisha au si sahihi. Ingia tena." }, 401);
+  const school = staff?.schools as any;
+  if (sessionError || !session || !staff || staff.status !== "active" ||
+      !school || !["active", "trial"].includes(school.status) ||
+      (school.status === "trial" && school.trial_ends_at && new Date(school.trial_ends_at).getTime() <= Date.now())) {
+    return json({ error: "Session imeisha au shule hii imesimamishwa. Ingia tena au wasiliana na mmiliki." }, 401);
   }
   let body: any;
   try { body = await req.json(); } catch { return json({ error: "Request body si sahihi." }, 400); }
