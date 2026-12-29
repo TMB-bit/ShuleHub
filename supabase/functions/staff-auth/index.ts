@@ -263,8 +263,17 @@ Deno.serve(async (req) => {
       }).eq("staff_id", staff.id).neq("id", staff.sessionId).is("revoked_at", null);
       if (revokeError) {
         console.error("Failed to revoke other staff sessions after password change:", revokeError.message);
+        return json({
+          success: true,
+          sessions_revoked: false,
+          message: "Password imebadilishwa, lakini baadhi ya vikao vingine havikuweza kutolewa.",
+        });
       }
-      return json({ success: true, message: "Password imebadilishwa. Vikao vingine vimetolewa." });
+      return json({
+        success: true,
+        sessions_revoked: true,
+        message: "Password imebadilishwa na vikao vingine vimetolewa.",
+      });
     }
 
     if (action === "update_profile") {
@@ -276,24 +285,38 @@ Deno.serve(async (req) => {
         return json({ error: "Jina kamili liwe na herufi 2 hadi 120." }, 400);
       }
       const names = displayName.split(" ").filter(Boolean);
-      const { data: teacherRecord, error: teacherError } = await admin.from("teachers")
+      const { data: previousTeacher, error: readTeacherError } = await admin.from("teachers")
+        .select("id,first_name,last_name")
+        .eq("id", staff.teacher_id)
+        .eq("school_id", staff.school_id)
+        .eq("branch_id", staff.branch_id)
+        .maybeSingle();
+      if (readTeacherError) return json({ error: "Imeshindikana kusoma wasifu wa mwalimu." }, 500);
+      if (!previousTeacher) return json({ error: "Rekodi ya mwalimu haipo kwenye shule au kampasi hii." }, 404);
+
+      const { error: teacherError } = await admin.from("teachers")
         .update({
           first_name: names[0],
           last_name: names.slice(1).join(" ") || "",
         })
         .eq("id", staff.teacher_id)
         .eq("school_id", staff.school_id)
-        .eq("branch_id", staff.branch_id)
-        .select("id")
-        .maybeSingle();
+        .eq("branch_id", staff.branch_id);
       if (teacherError) return json({ error: "Imeshindikana kusasisha taarifa za mwalimu." }, 500);
-      if (!teacherRecord) return json({ error: "Rekodi ya mwalimu haipo kwenye shule au kampasi hii." }, 404);
 
       const { error: accountError } = await admin.from("staff_accounts")
         .update({ display_name: displayName, updated_at: new Date().toISOString() })
         .eq("id", staff.id)
         .eq("school_id", staff.school_id);
-      if (accountError) return json({ error: "Jina limehifadhiwa kwa sehemu lakini akaunti haijasasishwa. Wasiliana na mmiliki wa shule." }, 500);
+      if (accountError) {
+        const { error: rollbackError } = await admin.from("teachers")
+          .update({ first_name: previousTeacher.first_name, last_name: previousTeacher.last_name })
+          .eq("id", staff.teacher_id)
+          .eq("school_id", staff.school_id)
+          .eq("branch_id", staff.branch_id);
+        if (rollbackError) console.error("Failed to roll back teacher profile after staff account update failure:", rollbackError.message);
+        return json({ error: "Imeshindikana kuhifadhi jina kwenye akaunti ya mtumishi. Jaribu tena." }, 500);
+      }
       return json({ success: true, staff: { display_name: displayName } });
     }
   }
