@@ -20,7 +20,7 @@ const READ_TABLES = new Set([
 ]);
 const SECRETARY_WRITE = new Set([
   "branches", "students", "teachers", "classes", "subjects", "teacher_subjects", "attendance",
-  "exams", "exam_results", "timetable_entries",
+  "exams", "exam_results", "timetable_entries", "student_enrollments",
 ]);
 const TEACHER_WRITE = new Set(["attendance", "exam_results", "staff_notifications", "teachers"]);
 
@@ -153,6 +153,25 @@ Deno.serve(async (req) => {
         }
         return row;
       };
+      if (method === "POST" && resource === "student_enrollments") {
+        const rows = Array.isArray(parsed) ? parsed : [parsed];
+        for (const row of rows) {
+          if (!row?.class_id || !row?.academic_year_id || !row?.student_id) {
+            throw new Error("Mwanafunzi, darasa na mwaka wa masomo vinahitajika.");
+          }
+          const [{ data: student }, { data: classRow }, { data: academicYear }] = await Promise.all([
+            admin.from("students").select("id").eq("id", row.student_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
+            admin.from("classes").select("id").eq("id", row.class_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
+            admin.from("academic_years").select("id").eq("id", row.academic_year_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
+          ]);
+          if (!student || !classRow || !academicYear) {
+            throw new Error("Mwanafunzi, darasa na mwaka lazima viwe kwenye shule na tawi hili hili.");
+          }
+        }
+      }
       if (method === "POST") {
         const rows = (Array.isArray(parsed) ? parsed : [parsed]).map(normalize);
         if (staff.role === "teacher" && resource === "exam_results") {
