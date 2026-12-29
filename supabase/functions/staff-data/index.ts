@@ -22,7 +22,7 @@ const SECRETARY_WRITE = new Set([
   "branches", "students", "teachers", "classes", "subjects", "teacher_subjects", "attendance",
   "exams", "exam_results", "timetable_entries",
 ]);
-const TEACHER_WRITE = new Set(["attendance", "exam_results"]);
+const TEACHER_WRITE = new Set(["attendance", "exam_results", "staff_notifications"]);
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -53,6 +53,9 @@ Deno.serve(async (req) => {
   if (method !== "GET" && method !== "HEAD") {
     const allowed = staff.role === "teacher" ? TEACHER_WRITE.has(resource) : SECRETARY_WRITE.has(resource);
     if (!allowed) return json({ error: "Huna ruhusa ya kubadilisha taarifa hii." }, 403);
+    if (staff.role === "teacher" && resource === "staff_notifications" && !["PATCH", "DELETE"].includes(method)) {
+      return json({ error: "Mwalimu anaweza kusasisha au kufuta arifa zake tu." }, 403);
+    }
   }
 
   const params = new URLSearchParams(queryString);
@@ -110,7 +113,10 @@ Deno.serve(async (req) => {
         }
       }
     }
-    if (resource === "staff_notifications") params.set("recipient_staff_id", "eq." + staff.id);
+    if (resource === "staff_notifications") {
+      params.set("recipient_staff_id", "eq." + staff.id);
+      if (method === "DELETE") params.set("read_at", "not.is.null");
+    }
     if (resource === "attendance") params.set("marked_by_staff_id", "eq." + staff.id);
   }
 
