@@ -16,13 +16,14 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 const READ_TABLES = new Set([
   "schools", "branches", "branch_levels", "school_domains", "academic_years",
+  "announcements", "events", "library",
   "students", "teachers", "classes", "subjects", "teacher_subjects", "student_enrollments",
   "attendance", "exams", "exam_results", "timetable_entries", "class_combinations",
   "combination_subjects", "result_requests", "result_request_subjects",
   "result_request_students", "exam_result_audit", "staff_notifications",
 ]);
 const SECRETARY_WRITE = new Set([
-  "students", "teachers", "classes", "subjects", "teacher_subjects", "attendance",
+  "announcements", "events", "library", "students", "teachers", "classes", "subjects", "teacher_subjects", "attendance",
   "exams", "exam_results", "timetable_entries", "student_enrollments",
 ]);
 const TEACHER_WRITE = new Set(["attendance", "staff_notifications", "teachers"]);
