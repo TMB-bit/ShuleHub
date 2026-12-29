@@ -25,7 +25,7 @@ const SECRETARY_WRITE = new Set([
   "branches", "students", "teachers", "classes", "subjects", "teacher_subjects", "attendance",
   "exams", "exam_results", "timetable_entries", "student_enrollments",
 ]);
-const TEACHER_WRITE = new Set(["attendance", "exam_results", "staff_notifications", "teachers"]);
+const TEACHER_WRITE = new Set(["attendance", "staff_notifications", "teachers"]);
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -37,11 +37,18 @@ Deno.serve(async (req) => {
 
   const admin = createClient(url, service, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data: session } = await admin.from("staff_sessions")
-    .select("id,staff_id,expires_at,revoked_at,staff_accounts(id,owner_user_id,school_id,branch_id,role,teacher_id,status)")
+    .select("id,staff_id,expires_at,revoked_at,staff_accounts(id,owner_user_id,school_id,branch_id,role,teacher_id,status,schools(status,trial_ends_at))")
     .eq("token_hash", await digest(token)).is("revoked_at", null)
     .gt("expires_at", new Date().toISOString()).maybeSingle();
   const staff = session?.staff_accounts as any;
   if (!session || !staff || staff.status !== "active") return json({ error: "Session imeisha muda au imefutwa. Ingia tena." }, 401);
+  const school = staff.schools as any;
+  if (!school || !["active", "trial"].includes(school.status)) {
+    return json({ error: "Shule hii imesimamishwa au haijawezeshwa." }, 403);
+  }
+  if (school.status === "trial" && school.trial_ends_at && new Date(school.trial_ends_at).getTime() <= Date.now()) {
+    return json({ error: "Muda wa majaribio wa shule hii umeisha." }, 403);
+  }
 
   const rawPath = req.headers.get("x-rest-path") ?? "";
   if (!rawPath.startsWith("/rest/v1/") || rawPath.includes("..") || rawPath.includes("/rpc/")) {
@@ -58,6 +65,9 @@ Deno.serve(async (req) => {
     if (!allowed) return json({ error: "Huna ruhusa ya kubadilisha taarifa hii." }, 403);
     if (staff.role === "teacher" && resource === "staff_notifications" && !["PATCH", "DELETE"].includes(method)) {
       return json({ error: "Mwalimu anaweza kusasisha au kufuta arifa zake tu." }, 403);
+    }
+    if (staff.role === "teacher" && resource === "attendance" && method !== "POST") {
+      return json({ error: "Mwalimu anaweza kurekodi mahudhurio mapya tu; urekebishaji unahitaji sekretarieti." }, 403);
     }
     if (staff.role === "teacher" && resource === "teachers" && method !== "PATCH") {
       return json({ error: "Mwalimu anaweza kusasisha wasifu wake tu." }, 403);
@@ -156,6 +166,23 @@ Deno.serve(async (req) => {
         }
         return row;
       };
+      if (staff.role === "teacher" && method === "POST" && resource === "attendance") {
+        const rows = Array.isArray(parsed) ? parsed : [parsed];
+        for (const row of rows) {
+          if (!row?.student_id || !row?.class_id) throw new Error("Mwanafunzi na darasa vinahitajika kwenye mahudhurio.");
+          const [{ data: assignment }, { data: enrollment }] = await Promise.all([
+            admin.from("teacher_subjects").select("id").eq("teacher_id", staff.teacher_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id)
+              .eq("class_id", row.class_id).maybeSingle(),
+            admin.from("student_enrollments").select("id").eq("student_id", row.student_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id)
+              .eq("class_id", row.class_id).eq("status", "active").maybeSingle(),
+          ]);
+          if (!assignment || !enrollment) {
+            throw new Error("Unaweza kurekodi mahudhurio ya wanafunzi hai kwenye madarasa uliyopangiwa pekee.");
+          }
+        }
+      }
       if (["POST", "PATCH"].includes(method) && resource === "student_enrollments") {
         const rows = Array.isArray(parsed) ? parsed : [parsed];
         for (const row of rows) {
@@ -244,6 +271,13 @@ Deno.serve(async (req) => {
           for (const key of Object.keys(parsed)) {
             if (!allowed.has(key)) delete parsed[key];
           }
+        }
+        if (resource === "staff_notifications" && staff.role === "teacher") {
+          const allowed = new Set(["read_at"]);
+          for (const key of Object.keys(parsed)) {
+            if (!allowed.has(key)) delete parsed[key];
+          }
+          if (method === "PATCH") parsed.recipient_staff_id = staff.id;
         }
         body = JSON.stringify(parsed);
       }
