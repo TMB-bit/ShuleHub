@@ -220,9 +220,10 @@ Deno.serve(async (req) => {
       const { data: teacher } = await admin.from("teachers").select("id").eq("id", teacherId).eq("school_id", schoolId).eq("branch_id", branchId).maybeSingle();
       if (!teacher) return json({ error: "Mwalimu huyo hayupo kwenye kampasi hii." }, 400);
     } else if (teacherId) return json({ error: "Teacher ID hairuhusiwi kwa Secretary." }, 400);
+    const { data: duplicateUsername } = await admin.from("staff_accounts").select("id")
+      .eq("school_id", schoolId).eq("username", username).maybeSingle();
+    if (duplicateUsername) return json({ error: "Username hii tayari inatumika ndani ya shule hii." }, 409);
     const lookup = await hmac(password, pepper);
-    const { data: duplicate } = await admin.from("staff_credentials").select("staff_id").eq("password_lookup_hash", lookup).maybeSingle();
-    if (duplicate) return json({ error: "Password hii tayari inatumika. Chagua password nyingine ya kipekee." }, 409);
     const { hash, salt } = await passwordHash(password);
     const { data: account, error: accountError } = await admin.from("staff_accounts").insert({
       owner_user_id: owner.id, school_id: schoolId, branch_id: branchId, role, teacher_id: teacherId, username,
