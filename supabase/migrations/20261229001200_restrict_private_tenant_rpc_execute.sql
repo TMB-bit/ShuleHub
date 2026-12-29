@@ -1,0 +1,12 @@
+REVOKE ALL ON FUNCTION private.list_public_school_announcements(text,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION private.list_public_school_events(text,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION private.list_public_school_library(text,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION private.list_public_school_teachers(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION private.lookup_public_school_result(text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION private.list_public_school_announcements(text,uuid) TO anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.list_public_school_events(text,uuid) TO anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.list_public_school_library(text,uuid) TO anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.list_public_school_teachers(text) TO anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.lookup_public_school_result(text,text) TO anon,authenticated;
+REVOKE ALL ON FUNCTION private.create_campus_with_owner(text,text,public.education_level[],text,text,text,text,text,text,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION private.create_campus_with_owner(text,text,public.education_level[],text,text,text,text,text,text,text) TO authenticated;

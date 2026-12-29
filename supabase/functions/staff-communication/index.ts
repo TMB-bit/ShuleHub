@@ -24,12 +24,15 @@ Deno.serve(async (req) => {
   if (token.length < 30 || token.length > 200) return json({ error: "Staff session inahitajika." }, 401);
   const db = createClient(url, service, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data: session, error: sessionError } = await db.from("staff_sessions")
-    .select("id,staff_id,expires_at,revoked_at,staff_accounts(id,school_id,branch_id,role,display_name,status)")
+    .select("id,staff_id,expires_at,revoked_at,staff_accounts(id,school_id,branch_id,role,display_name,status,schools(status,trial_ends_at))")
     .eq("token_hash", await digest(token)).is("revoked_at", null)
     .gt("expires_at", new Date().toISOString()).maybeSingle();
   const staff = session?.staff_accounts as any;
-  if (sessionError || !session || !staff || staff.status !== "active") {
-    return json({ error: "Session imeisha au si sahihi. Ingia tena." }, 401);
+  const school = staff?.schools as any;
+  if (sessionError || !session || !staff || staff.status !== "active" ||
+      !school || !["active", "trial"].includes(school.status) ||
+      (school.status === "trial" && school.trial_ends_at && new Date(school.trial_ends_at).getTime() <= Date.now())) {
+    return json({ error: "Session imeisha au shule hii imesimamishwa. Ingia tena au wasiliana na mmiliki." }, 401);
   }
   let body: any;
   try { body = await req.json(); } catch { return json({ error: "Request body si sahihi." }, 400); }
@@ -47,6 +50,20 @@ Deno.serve(async (req) => {
   };
 
   try {
+    if (body.action === "list_people") {
+      const { data: people, error } = await db.from("staff_accounts")
+        .select("id,display_name,role,teacher_id")
+        .eq("school_id", schoolId).eq("branch_id", branchId)
+        .eq("status", "active").neq("id", staffId)
+        .order("display_name", { ascending: true });
+      if (error) throw error;
+      await touch();
+      return json({ ok: true, people: (people ?? []).map((person: any) => ({
+        id: person.id, profile_id: person.id, full_name: person.display_name,
+        role: person.role, teacher_id: person.teacher_id,
+      })) });
+    }
+
     if (body.action === "create_conversation") {
       const participants = Array.isArray(body.participant_staff_ids)
         ? body.participant_staff_ids.map(String).filter((x: string) => x.length > 0)

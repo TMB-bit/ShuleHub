@@ -15,14 +15,18 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 });
 
 const READ_TABLES = new Set([
-  "schools", "branches", "branch_levels", "school_domains", "students", "teachers", "classes",
-  "subjects", "teacher_subjects", "student_enrollments", "attendance", "exams", "exam_results", "timetable_entries",
+  "schools", "branches", "branch_levels", "school_domains", "academic_years",
+  "announcements", "events", "library",
+  "students", "teachers", "classes", "subjects", "teacher_subjects", "student_enrollments",
+  "attendance", "exams", "exam_results", "timetable_entries", "class_combinations",
+  "combination_subjects", "result_requests", "result_request_subjects",
+  "result_request_students", "exam_result_audit", "staff_notifications",
 ]);
 const SECRETARY_WRITE = new Set([
-  "branches", "students", "teachers", "classes", "subjects", "teacher_subjects", "attendance",
-  "exams", "exam_results", "timetable_entries",
+  "announcements", "events", "library", "students", "teachers", "classes", "subjects", "teacher_subjects", "attendance",
+  "exams", "exam_results", "timetable_entries", "student_enrollments",
 ]);
-const TEACHER_WRITE = new Set(["attendance", "exam_results"]);
+const TEACHER_WRITE = new Set(["attendance", "staff_notifications", "teachers"]);
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -34,11 +38,18 @@ Deno.serve(async (req) => {
 
   const admin = createClient(url, service, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data: session } = await admin.from("staff_sessions")
-    .select("id,staff_id,expires_at,revoked_at,staff_accounts(id,owner_user_id,school_id,branch_id,role,teacher_id,status)")
+    .select("id,staff_id,expires_at,revoked_at,staff_accounts(id,owner_user_id,school_id,branch_id,role,teacher_id,status,schools(status,trial_ends_at))")
     .eq("token_hash", await digest(token)).is("revoked_at", null)
     .gt("expires_at", new Date().toISOString()).maybeSingle();
   const staff = session?.staff_accounts as any;
   if (!session || !staff || staff.status !== "active") return json({ error: "Session imeisha muda au imefutwa. Ingia tena." }, 401);
+  const school = staff.schools as any;
+  if (!school || !["active", "trial"].includes(school.status)) {
+    return json({ error: "Shule hii imesimamishwa au haijawezeshwa." }, 403);
+  }
+  if (school.status === "trial" && school.trial_ends_at && new Date(school.trial_ends_at).getTime() <= Date.now()) {
+    return json({ error: "Muda wa majaribio wa shule hii umeisha." }, 403);
+  }
 
   const rawPath = req.headers.get("x-rest-path") ?? "";
   if (!rawPath.startsWith("/rest/v1/") || rawPath.includes("..") || rawPath.includes("/rpc/")) {
@@ -53,6 +64,15 @@ Deno.serve(async (req) => {
   if (method !== "GET" && method !== "HEAD") {
     const allowed = staff.role === "teacher" ? TEACHER_WRITE.has(resource) : SECRETARY_WRITE.has(resource);
     if (!allowed) return json({ error: "Huna ruhusa ya kubadilisha taarifa hii." }, 403);
+    if (staff.role === "teacher" && resource === "staff_notifications" && !["PATCH", "DELETE"].includes(method)) {
+      return json({ error: "Mwalimu anaweza kusasisha au kufuta arifa zake tu." }, 403);
+    }
+    if (staff.role === "teacher" && resource === "attendance" && method !== "POST") {
+      return json({ error: "Mwalimu anaweza kurekodi mahudhurio mapya tu; urekebishaji unahitaji sekretarieti." }, 403);
+    }
+    if (staff.role === "teacher" && resource === "teachers" && method !== "PATCH") {
+      return json({ error: "Mwalimu anaweza kusasisha wasifu wake tu." }, 403);
+    }
   }
 
   const params = new URLSearchParams(queryString);
@@ -89,7 +109,33 @@ Deno.serve(async (req) => {
     if (resource === "teachers") params.set("id", "eq." + staff.teacher_id);
     if (resource === "teacher_subjects") params.set("teacher_id", "eq." + staff.teacher_id);
     if (resource === "timetable_entries") params.set("teacher_id", "eq." + staff.teacher_id);
-    if (resource === "exam_results") params.set("entered_by_staff_id", "eq." + staff.id);
+    if (resource === "result_request_students") params.set("teacher_id", "eq." + staff.teacher_id);
+    if (resource === "result_request_subjects" || resource === "result_requests" || resource === "exam_results") {
+      const { data: assignments } = await admin.from("result_request_students")
+        .select("request_subject_id,student_id").eq("teacher_id", staff.teacher_id)
+        .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id);
+      const subjectIds = [...new Set((assignments ?? []).map((item: any) => item.request_subject_id).filter(Boolean))];
+      const assignedStudentIds = [...new Set((assignments ?? []).map((item: any) => item.student_id).filter(Boolean))];
+      if (resource === "result_request_subjects") {
+        params.set("id", subjectIds.length ? "in.(" + subjectIds.join(",") + ")" : "eq.00000000-0000-0000-0000-000000000000");
+      } else {
+        const { data: requestSubjects } = subjectIds.length
+          ? await admin.from("result_request_subjects").select("id,request_id")
+              .in("id", subjectIds).eq("school_id", staff.school_id).eq("branch_id", staff.branch_id)
+          : { data: [] };
+        if (resource === "result_requests") {
+          const requestIds = [...new Set((requestSubjects ?? []).map((item: any) => item.request_id).filter(Boolean))];
+          params.set("id", requestIds.length ? "in.(" + requestIds.join(",") + ")" : "eq.00000000-0000-0000-0000-000000000000");
+        } else {
+          params.set("result_request_subject_id", subjectIds.length ? "in.(" + subjectIds.join(",") + ")" : "eq.00000000-0000-0000-0000-000000000000");
+          params.set("student_id", assignedStudentIds.length ? "in.(" + assignedStudentIds.join(",") + ")" : "eq.00000000-0000-0000-0000-000000000000");
+        }
+      }
+    }
+    if (resource === "staff_notifications") {
+      params.set("recipient_staff_id", "eq." + staff.id);
+      if (method === "DELETE") params.set("read_at", "not.is.null");
+    }
     if (resource === "attendance") params.set("marked_by_staff_id", "eq." + staff.id);
   }
 
@@ -113,8 +159,142 @@ Deno.serve(async (req) => {
           row.entered_by = staff.owner_user_id;
           row.entered_by_staff_id = staff.id;
         }
+        if (resource === "teachers" && staff.role === "teacher") {
+          const allowed = new Set(["first_name", "last_name", "email", "phone"]);
+          for (const key of Object.keys(row)) {
+            if (!allowed.has(key) && !["school_id", "branch_id"].includes(key)) delete row[key];
+          }
+        }
         return row;
       };
+      if (staff.role === "teacher" && method === "POST" && resource === "attendance") {
+        const rows = Array.isArray(parsed) ? parsed : [parsed];
+        for (const row of rows) {
+          if (!row?.student_id || !row?.class_id) throw new Error("Mwanafunzi na darasa vinahitajika kwenye mahudhurio.");
+          const [{ data: assignment }, { data: enrollment }] = await Promise.all([
+            admin.from("teacher_subjects").select("id").eq("teacher_id", staff.teacher_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id)
+              .eq("class_id", row.class_id).maybeSingle(),
+            admin.from("student_enrollments").select("id").eq("student_id", row.student_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id)
+              .eq("class_id", row.class_id).eq("status", "active").maybeSingle(),
+          ]);
+          if (!assignment || !enrollment) {
+            throw new Error("Unaweza kurekodi mahudhurio ya wanafunzi hai kwenye madarasa uliyopangiwa pekee.");
+          }
+        }
+      }
+      if (["POST", "PATCH"].includes(method) && resource === "teacher_subjects") {
+        const rows = Array.isArray(parsed) ? parsed : [parsed];
+        for (const row of rows) {
+          if (!row?.teacher_id || !row?.class_id || !row?.subject_id) {
+            throw new Error("Mwalimu, darasa na somo vinahitajika kwenye mgawanyo.");
+          }
+          const [{ data: teacher }, { data: classRow }, { data: subjectRow }] = await Promise.all([
+            admin.from("teachers").select("id").eq("id", row.teacher_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id)
+              .eq("status", "active").maybeSingle(),
+            admin.from("classes").select("id,level").eq("id", row.class_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
+            admin.from("subjects").select("id,level,is_offered").eq("id", row.subject_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
+          ]);
+          if (!teacher || !classRow || !subjectRow || !subjectRow.is_offered || classRow.level !== subjectRow.level) {
+            throw new Error("Mwalimu, darasa na somo lazima viwe hai na viwe vya shule, tawi na ngazi moja.");
+          }
+        }
+      }
+      if (["POST", "PATCH"].includes(method) && resource === "attendance") {
+        const rows = Array.isArray(parsed) ? parsed : [parsed];
+        for (const row of rows) {
+          if (!row?.student_id || !row?.class_id) throw new Error("Mwanafunzi na darasa vinahitajika kwenye mahudhurio.");
+          const { data: enrollment } = await admin.from("student_enrollments").select("id")
+            .eq("student_id", row.student_id).eq("class_id", row.class_id)
+            .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id)
+            .eq("status", "active").maybeSingle();
+          if (!enrollment) throw new Error("Mwanafunzi lazima awe active kwenye darasa hili na tawi hili.");
+        }
+      }
+      if (["POST", "PATCH"].includes(method) && resource === "exam_results") {
+        const rows = Array.isArray(parsed) ? parsed : [parsed];
+        for (const row of rows) {
+          if (!row?.student_id || !row?.exam_id || !row?.subject_id) {
+            throw new Error("Mwanafunzi, mtihani na somo vinahitajika kwenye matokeo.");
+          }
+          const [{ data: student }, { data: exam }, { data: subject }, { data: enrollment }] = await Promise.all([
+            admin.from("students").select("id").eq("id", row.student_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
+            admin.from("exams").select("id,level").eq("id", row.exam_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
+            admin.from("subjects").select("id,level").eq("id", row.subject_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
+            admin.from("student_enrollments").select("class_id").eq("student_id", row.student_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id)
+              .eq("status", "active").maybeSingle(),
+          ]);
+          if (!student || !exam || !subject || !enrollment || exam.level !== subject.level) {
+            throw new Error("Mwanafunzi, mtihani na somo lazima viwe ndani ya shule/tawi na ngazi zinazolingana.");
+          }
+          const { data: classRow } = await admin.from("classes").select("id,level")
+            .eq("id", enrollment.class_id).eq("school_id", staff.school_id)
+            .eq("branch_id", staff.branch_id).maybeSingle();
+          if (!classRow || classRow.level !== exam.level) {
+            throw new Error("Mwanafunzi lazima awe kwenye darasa la ngazi inayolingana na mtihani na somo.");
+          }
+          if (staff.role === "secretary" && row.marks != null &&
+              (!Number.isFinite(Number(row.marks)) || Number(row.marks) < 0 || Number(row.marks) > 100)) {
+            throw new Error("Alama lazima ziwe kati ya 0 na 100.");
+          }
+        }
+      }
+      if (["POST", "PATCH"].includes(method) && resource === "student_enrollments") {
+        const rows = Array.isArray(parsed) ? parsed : [parsed];
+        for (const row of rows) {
+          const studentId = row.student_id;
+          const classId = row.class_id;
+          const yearId = row.academic_year_id;
+          if (!studentId || !classId || !yearId) {
+            throw new Error("Mwanafunzi, darasa na mwaka wa masomo vinahitajika.");
+          }
+          const [{ data: student }, { data: classRow }, { data: academicYear }] = await Promise.all([
+            admin.from("students").select("id").eq("id", studentId)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
+            admin.from("classes").select("id").eq("id", classId)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
+            admin.from("academic_years").select("id").eq("id", yearId)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
+          ]);
+          if (!student || !classRow || !academicYear) {
+            throw new Error("Mwanafunzi, darasa na mwaka lazima viwe kwenye shule na tawi hili hili.");
+          }
+        }
+      }
+      if (["POST", "PATCH"].includes(method) && resource === "timetable_entries") {
+        const rows = Array.isArray(parsed) ? parsed : [parsed];
+        for (const row of rows) {
+          if (!row?.class_id || !row?.subject_id) throw new Error("Chagua darasa na somo.");
+          const [{ data: classRow }, { data: subjectRow }] = await Promise.all([
+            admin.from("classes").select("id,level").eq("id", row.class_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
+            admin.from("subjects").select("id,level").eq("id", row.subject_id)
+              .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
+          ]);
+          if (!classRow || !subjectRow || classRow.level !== subjectRow.level) {
+            throw new Error("Darasa na somo lazima viwe vya shule, tawi na ngazi moja.");
+          }
+          if (row.teacher_id) {
+            const [{ data: teacher }, { data: assignment }] = await Promise.all([
+              admin.from("teachers").select("id").eq("id", row.teacher_id)
+                .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id)
+                .eq("status", "active").maybeSingle(),
+              admin.from("teacher_subjects").select("id").eq("teacher_id", row.teacher_id)
+                .eq("class_id", row.class_id).eq("subject_id", row.subject_id)
+                .eq("school_id", staff.school_id).eq("branch_id", staff.branch_id).maybeSingle(),
+            ]);
+            if (!teacher || !assignment) throw new Error("Mwalimu lazima awe hai na amepangiwa darasa na somo hili.");
+          }
+        }
+      }
       if (method === "POST") {
         const rows = (Array.isArray(parsed) ? parsed : [parsed]).map(normalize);
         if (staff.role === "teacher" && resource === "exam_results") {
@@ -149,6 +329,19 @@ Deno.serve(async (req) => {
         if (resource === "exam_results") {
           parsed.entered_by = staff.owner_user_id;
           parsed.entered_by_staff_id = staff.id;
+        }
+        if (resource === "teachers" && staff.role === "teacher") {
+          const allowed = new Set(["first_name", "last_name", "email", "phone"]);
+          for (const key of Object.keys(parsed)) {
+            if (!allowed.has(key)) delete parsed[key];
+          }
+        }
+        if (resource === "staff_notifications" && staff.role === "teacher") {
+          const allowed = new Set(["read_at"]);
+          for (const key of Object.keys(parsed)) {
+            if (!allowed.has(key)) delete parsed[key];
+          }
+          if (method === "PATCH") parsed.recipient_staff_id = staff.id;
         }
         body = JSON.stringify(parsed);
       }
