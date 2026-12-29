@@ -36,9 +36,6 @@ class ErrorBoundary extends React.Component<
           <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
             {this.state.error.message}
           </pre>
-          <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', marginTop: 12, color: '#666' }}>
-            {this.state.error.stack}
-          </pre>
         </div>
       )
     }
