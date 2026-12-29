@@ -233,7 +233,18 @@ Deno.serve(async (req) => {
       }
       const currentIsValid = await verifyPassword(currentPassword, credential.password_salt, credential.password_hash);
       if (!currentIsValid) {
-        return json({ error: "Password ya sasa si sahihi." }, 401);
+        const failedAttempts = Number(credential.failed_attempts ?? 0) + 1;
+        await admin.from("staff_credentials").update({
+          failed_attempts: failedAttempts,
+          locked_until: failedAttempts >= 5
+            ? new Date(Date.now() + 15 * 60 * 1000).toISOString()
+            : null,
+        }).eq("staff_id", staff.id);
+        return json({
+          error: failedAttempts >= 5
+            ? "Umejaribu mara nyingi. Akaunti imefungwa kwa dakika 15; mmiliki anaweza pia kuweka password upya."
+            : "Password ya sasa si sahihi.",
+        }, failedAttempts >= 5 ? 429 : 401);
       }
       const lookup = await hmac(newPassword, pepper);
       const { hash, salt } = await passwordHash(newPassword);
