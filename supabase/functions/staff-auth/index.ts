@@ -200,6 +200,127 @@ Deno.serve(async (req) => {
     return json({ success: true });
   }
 
+  if (action === "change_password" || action === "update_profile") {
+    const token = req.headers.get("x-staff-token") ?? "";
+    const staff = await staffFromToken(token);
+    if (!staff) return json({ error: "Session imeisha muda au imefutwa. Ingia tena." }, 401);
+    if (body.portal_role && body.portal_role !== staff.role) {
+      return json({ error: "Akaunti hii haihusiani na portal hii." }, 403);
+    }
+
+    if (action === "change_password") {
+      if (!["teacher", "secretary"].includes(staff.role)) {
+        return json({ error: "Akaunti hii hairuhusiwi kubadilisha password hapa." }, 403);
+      }
+      const currentPassword = body.current_password;
+      const newPassword = body.new_password;
+      if (typeof currentPassword !== "string" || currentPassword.length < 10 || currentPassword.length > 64) {
+        return json({ error: "Password ya sasa si sahihi." }, 400);
+      }
+      if (!validPassword(newPassword)) {
+        return json({ error: "Password mpya iwe na herufi kubwa, ndogo, namba na alama; urefu wa herufi 10–64." }, 400);
+      }
+      if (currentPassword === newPassword) {
+        return json({ error: "Password mpya lazima iwe tofauti na ya sasa." }, 400);
+      }
+      const { data: credential, error: credentialError } = await admin.from("staff_credentials")
+        .select("staff_id,password_hash,password_salt,locked_until")
+        .eq("staff_id", staff.id).maybeSingle();
+      if (credentialError) return json({ error: "Imeshindikana kuthibitisha password ya sasa." }, 500);
+      if (!credential) return json({ error: "Taarifa za usalama wa akaunti hazijapatikana." }, 404);
+      if (credential.locked_until && new Date(credential.locked_until).getTime() > Date.now()) {
+        return json({ error: "Akaunti imefungwa kwa muda baada ya majaribio mengi. Jaribu tena baadaye." }, 429);
+      }
+      const currentIsValid = await verifyPassword(currentPassword, credential.password_salt, credential.password_hash);
+      if (!currentIsValid) {
+        const failedAttempts = Number(credential.failed_attempts ?? 0) + 1;
+        await admin.from("staff_credentials").update({
+          failed_attempts: failedAttempts,
+          locked_until: failedAttempts >= 5
+            ? new Date(Date.now() + 15 * 60 * 1000).toISOString()
+            : null,
+        }).eq("staff_id", staff.id);
+        return json({
+          error: failedAttempts >= 5
+            ? "Umejaribu mara nyingi. Akaunti imefungwa kwa dakika 15; mmiliki anaweza pia kuweka password upya."
+            : "Password ya sasa si sahihi.",
+        }, failedAttempts >= 5 ? 429 : 401);
+      }
+      const lookup = await hmac(newPassword, pepper);
+      const { hash, salt } = await passwordHash(newPassword);
+      const { error: updateError } = await admin.from("staff_credentials").update({
+        password_lookup_hash: lookup,
+        password_hash: hash,
+        password_salt: salt,
+        failed_attempts: 0,
+        locked_until: null,
+        updated_at: new Date().toISOString(),
+      }).eq("staff_id", staff.id);
+      if (updateError) return json({ error: "Imeshindikana kuhifadhi password mpya." }, 500);
+
+      const { error: revokeError } = await admin.from("staff_sessions").update({
+        revoked_at: new Date().toISOString(),
+      }).eq("staff_id", staff.id).neq("id", staff.sessionId).is("revoked_at", null);
+      if (revokeError) {
+        console.error("Failed to revoke other staff sessions after password change:", revokeError.message);
+        return json({
+          success: true,
+          sessions_revoked: false,
+          message: "Password imebadilishwa, lakini baadhi ya vikao vingine havikuweza kutolewa.",
+        });
+      }
+      return json({
+        success: true,
+        sessions_revoked: true,
+        message: "Password imebadilishwa na vikao vingine vimetolewa.",
+      });
+    }
+
+    if (action === "update_profile") {
+      if (staff.role !== "teacher" || !staff.teacher_id) {
+        return json({ error: "Wasifu huu unaweza kubadilishwa na mwalimu mwenye rekodi iliyounganishwa." }, 403);
+      }
+      const displayName = typeof body.display_name === "string" ? body.display_name.trim().replace(/\s+/g, " ") : "";
+      if (displayName.length < 2 || displayName.length > 120) {
+        return json({ error: "Jina kamili liwe na herufi 2 hadi 120." }, 400);
+      }
+      const names = displayName.split(" ").filter(Boolean);
+      const { data: previousTeacher, error: readTeacherError } = await admin.from("teachers")
+        .select("id,first_name,last_name")
+        .eq("id", staff.teacher_id)
+        .eq("school_id", staff.school_id)
+        .eq("branch_id", staff.branch_id)
+        .maybeSingle();
+      if (readTeacherError) return json({ error: "Imeshindikana kusoma wasifu wa mwalimu." }, 500);
+      if (!previousTeacher) return json({ error: "Rekodi ya mwalimu haipo kwenye shule au kampasi hii." }, 404);
+
+      const { error: teacherError } = await admin.from("teachers")
+        .update({
+          first_name: names[0],
+          last_name: names.slice(1).join(" ") || "",
+        })
+        .eq("id", staff.teacher_id)
+        .eq("school_id", staff.school_id)
+        .eq("branch_id", staff.branch_id);
+      if (teacherError) return json({ error: "Imeshindikana kusasisha taarifa za mwalimu." }, 500);
+
+      const { error: accountError } = await admin.from("staff_accounts")
+        .update({ display_name: displayName, updated_at: new Date().toISOString() })
+        .eq("id", staff.id)
+        .eq("school_id", staff.school_id);
+      if (accountError) {
+        const { error: rollbackError } = await admin.from("teachers")
+          .update({ first_name: previousTeacher.first_name, last_name: previousTeacher.last_name })
+          .eq("id", staff.teacher_id)
+          .eq("school_id", staff.school_id)
+          .eq("branch_id", staff.branch_id);
+        if (rollbackError) console.error("Failed to roll back teacher profile after staff account update failure:", rollbackError.message);
+        return json({ error: "Imeshindikana kuhifadhi jina kwenye akaunti ya mtumishi. Jaribu tena." }, 500);
+      }
+      return json({ success: true, staff: { display_name: displayName } });
+    }
+  }
+
   if (!["create", "list", "reset", "disable", "enable"].includes(action)) return json({ error: "Unknown action." }, 400);
   const schoolId = typeof body.school_id === "string" ? body.school_id : "";
   if (!schoolId) return json({ error: "School is required." }, 400);
