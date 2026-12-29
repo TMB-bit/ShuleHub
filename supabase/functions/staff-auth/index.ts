@@ -80,19 +80,39 @@ Deno.serve(async (req) => {
   const action = String(body.action ?? "");
 
   if (action === "login") {
+    const schoolCode = typeof body.school_code === "string" ? body.school_code.trim().toLowerCase() : "";
+    const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
     const password = body.password;
-    if (typeof password !== "string" || password.length < 10 || password.length > 64) return json({ error: "Password si sahihi." }, 400);
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(schoolCode)) {
+      return json({ error: "Weka school code sahihi." }, 400);
+    }
+    if (!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username)) {
+      return json({ error: "Username lazima iwe na herufi 3 hadi 40; tumia herufi, namba, nukta, _ au -." }, 400);
+    }
+    if (typeof password !== "string" || password.length < 10 || password.length > 64) {
+      return json({ error: "Password si sahihi." }, 400);
+    }
+
     const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
     const clientKey = await hmac(ip, pepper);
     const { data: limit } = await admin.from("staff_login_attempts").select("*").eq("client_key", clientKey).maybeSingle();
     if (limit?.locked_until && new Date(limit.locked_until).getTime() > Date.now()) {
       return json({ error: "Umejaribu mara nyingi. Subiri dakika 15 kisha ujaribu tena." }, 429);
     }
-    const lookup = await hmac(password, pepper);
-    const { data: credential } = await admin.from("staff_credentials")
-      .select("staff_id,password_hash,password_salt,failed_attempts,locked_until,staff_accounts(id,owner_user_id,school_id,branch_id,role,teacher_id,display_name,status,schools(name,logo_path),branches(name))")
-      .eq("password_lookup_hash", lookup).maybeSingle();
-    const staff = credential?.staff_accounts as any;
+
+    const { data: school } = await admin.from("schools").select("id").eq("slug", schoolCode)
+      .in("status", ["trial", "active"]).maybeSingle();
+    const { data: staff } = school
+      ? await admin.from("staff_accounts")
+          .select("id,owner_user_id,school_id,branch_id,role,teacher_id,username,display_name,status,schools(name,logo_path),branches(name)")
+          .eq("school_id", school.id).eq("username", username).maybeSingle()
+      : { data: null };
+    const { data: credential } = staff
+      ? await admin.from("staff_credentials")
+          .select("staff_id,password_hash,password_salt,failed_attempts,locked_until")
+          .eq("staff_id", staff.id).maybeSingle()
+      : { data: null };
+
     const valid = !!credential && !!staff && staff.status === "active" &&
       (!credential.locked_until || new Date(credential.locked_until).getTime() <= Date.now()) &&
       await verifyPassword(password, credential.password_salt, credential.password_hash);
@@ -112,9 +132,15 @@ Deno.serve(async (req) => {
           locked_until: count >= 5 ? new Date(Date.now() + 15 * 60 * 1000).toISOString() : null,
         }).eq("staff_id", credential.staff_id);
       }
-      return json({ error: "Password si sahihi au akaunti haipo." }, 401);
+      return json({ error: "School code, username au password si sahihi; au akaunti haipo/imesimamishwa." }, 401);
     }
-    if (body.portal_role && body.portal_role !== staff.role) return json({ error: 'Akaunti hii haihusiani na portal hii.' }, 403);
+    if (body.portal_role && body.portal_role !== staff.role) {
+      return json({ error: "Akaunti hii haihusiani na portal hii." }, 403);
+    }
+    if (!["teacher", "secretary"].includes(staff.role)) {
+      return json({ error: "Akaunti hii si akaunti ya mtumishi." }, 403);
+    }
+
     const token = randomToken();
     const expires = new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString();
     const { error: sessionError } = await admin.from("staff_sessions").insert({
@@ -126,7 +152,7 @@ Deno.serve(async (req) => {
     await admin.from("staff_login_attempts").delete().eq("client_key", clientKey);
     return json({ token, expires_at: expires, staff: {
       id: staff.id, owner_user_id: staff.owner_user_id, school_id: staff.school_id, branch_id: staff.branch_id,
-      role: staff.role, teacher_id: staff.teacher_id, display_name: staff.display_name,
+      role: staff.role, teacher_id: staff.teacher_id, username: staff.username, display_name: staff.display_name,
       school: staff.schools, branch: staff.branches,
     } });
   }
@@ -158,7 +184,7 @@ Deno.serve(async (req) => {
 
   if (action === "list") {
     const { data, error } = await admin.from("staff_accounts")
-      .select("id,school_id,branch_id,role,teacher_id,display_name,status,created_at,branches(name),teachers(first_name,last_name,employee_number)")
+      .select("id,school_id,branch_id,role,teacher_id,username,display_name,status,created_at,branches(name),teachers(first_name,last_name,employee_number)")
       .eq("school_id", schoolId).order("created_at", { ascending: false });
     if (error) return json({ error: "Imeshindikana kusoma akaunti za watumishi." }, 500);
     return json({ accounts: data ?? [] });
@@ -179,11 +205,13 @@ Deno.serve(async (req) => {
   if (action === "create") {
     const name = typeof body.display_name === "string" ? body.display_name.trim() : "";
     const role = body.role === "teacher" ? "teacher" : body.role === "secretary" ? "secretary" : "";
+    const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
     const branchId = typeof body.branch_id === "string" ? body.branch_id : "";
     const teacherId = typeof body.teacher_id === "string" ? body.teacher_id : null;
     const password = body.password;
     if (!role) return json({ error: "Chagua role ya Secretary au Teacher." }, 400);
     if (name.length < 2 || name.length > 120) return json({ error: "Jina liwe na herufi 2 hadi 120." }, 400);
+    if (!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username)) return json({ error: "Username lazima iwe na herufi 3 hadi 40; tumia herufi, namba, nukta, _ au -." }, 400);
     if (!validPassword(password)) return json({ error: "Password iwe na herufi kubwa, ndogo, namba na alama; urefu wa herufi 10–64." }, 400);
     const { data: branch } = await admin.from("branches").select("id").eq("id", branchId).eq("school_id", schoolId).maybeSingle();
     if (!branch) return json({ error: "Kampasi haipo kwenye shule hii." }, 400);
@@ -197,7 +225,7 @@ Deno.serve(async (req) => {
     if (duplicate) return json({ error: "Password hii tayari inatumika. Chagua password nyingine ya kipekee." }, 409);
     const { hash, salt } = await passwordHash(password);
     const { data: account, error: accountError } = await admin.from("staff_accounts").insert({
-      owner_user_id: owner.id, school_id: schoolId, branch_id: branchId, role, teacher_id: teacherId,
+      owner_user_id: owner.id, school_id: schoolId, branch_id: branchId, role, teacher_id: teacherId, username,
       display_name: name, created_by: owner.id,
     }).select("id").single();
     if (accountError || !account) return json({ error: "Imeshindikana kutengeneza akaunti ya mtumishi." }, 500);
@@ -218,9 +246,6 @@ Deno.serve(async (req) => {
       .eq("id", staffId).eq("school_id", schoolId).maybeSingle();
     if (!account) return json({ error: "Akaunti haipatikani." }, 404);
     const lookup = await hmac(body.password, pepper);
-    const { data: duplicate } = await admin.from("staff_credentials").select("staff_id")
-      .eq("password_lookup_hash", lookup).neq("staff_id", staffId).maybeSingle();
-    if (duplicate) return json({ error: "Password hii tayari inatumika. Chagua nyingine." }, 409);
     const { hash, salt } = await passwordHash(body.password);
     const { error } = await admin.from("staff_credentials").update({
       password_lookup_hash: lookup, password_hash: hash, password_salt: salt,
