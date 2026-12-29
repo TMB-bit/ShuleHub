@@ -145,6 +145,47 @@ Deno.serve(async (req) => {
       return json({ ok: true, submitted: rows.length, assigned: assignedIds.size, completed: complete });
     }
 
+    if (action === "clear_mark") {
+      if (staff.role !== "teacher" || !staff.teacher_id) return json({ error: "Walimu pekee wanaweza kufuta alama zao." }, 403);
+      const requestSubjectId = String(body.request_subject_id ?? "");
+      const studentId = String(body.student_id ?? "");
+      if (!requestSubjectId || !studentId) return json({ error: "Ombi la somo na mwanafunzi vinahitajika." }, 400);
+
+      const { data: subject, error: subjectError } = await db.from("result_request_subjects")
+        .select("id,request_id,status").eq("id", requestSubjectId)
+        .eq("school_id", schoolId).eq("branch_id", branchId).maybeSingle();
+      if (subjectError || !subject) return json({ error: "Somo la ombi halijapatikana." }, 404);
+      if (["submitted", "reviewed", "approved"].includes(subject.status)) {
+        return json({ error: "Somo hili limefungwa kwa mabadiliko baada ya kuwasilishwa." }, 409);
+      }
+      const { data: assignment } = await db.from("result_request_students").select("id")
+        .eq("request_subject_id", requestSubjectId).eq("student_id", studentId)
+        .eq("teacher_id", staff.teacher_id).eq("school_id", schoolId).eq("branch_id", branchId).maybeSingle();
+      if (!assignment) return json({ error: "Mwanafunzi huyu hajapangiwa wewe kwenye ombi hili." }, 403);
+      const { data: request } = await db.from("result_requests").select("id,status")
+        .eq("id", subject.request_id).eq("school_id", schoolId).eq("branch_id", branchId).maybeSingle();
+      if (!request || request.status !== "open") return json({ error: "Ombi la matokeo halipo wazi kwa marekebisho." }, 409);
+
+      const { data: existing, error: existingError } = await db.from("exam_results")
+        .select("id,entered_by_staff_id").eq("result_request_subject_id", requestSubjectId)
+        .eq("student_id", studentId).eq("school_id", schoolId).eq("branch_id", branchId).maybeSingle();
+      if (existingError) throw existingError;
+      if (!existing) return json({ ok: true, deleted: false, message: "Hakuna alama iliyohifadhiwa." });
+      if (existing.entered_by_staff_id !== staffId) {
+        return json({ error: "Unaweza kufuta alama ulizoingiza wewe pekee." }, 403);
+      }
+      const { error: deleteError } = await db.from("exam_results").delete()
+        .eq("id", existing.id).eq("school_id", schoolId).eq("branch_id", branchId)
+        .eq("entered_by_staff_id", staffId);
+      if (deleteError) throw deleteError;
+      const { error: statusError } = await db.from("result_request_subjects")
+        .update({ status: "in_progress" }).eq("id", requestSubjectId)
+        .eq("school_id", schoolId).eq("branch_id", branchId);
+      if (statusError) throw statusError;
+      await db.from("staff_sessions").update({ last_seen_at: new Date().toISOString() }).eq("id", session.id);
+      return json({ ok: true, deleted: true });
+    }
+
     if (action === "complete_subject") {
       if (staff.role !== "teacher" || !staff.teacher_id) return json({ error: "Walimu pekee wanaweza kuwasilisha somo." }, 403);
       const requestSubjectId = String(body.request_subject_id ?? "");
