@@ -224,7 +224,7 @@ Deno.serve(async (req) => {
         return json({ error: "Password mpya lazima iwe tofauti na ya sasa." }, 400);
       }
       const { data: credential, error: credentialError } = await admin.from("staff_credentials")
-        .select("staff_id,password_hash,password_salt,locked_until")
+        .select("staff_id,password_hash,password_salt,failed_attempts,locked_until")
         .eq("staff_id", staff.id).maybeSingle();
       if (credentialError) return json({ error: "Imeshindikana kuthibitisha password ya sasa." }, 500);
       if (!credential) return json({ error: "Taarifa za usalama wa akaunti hazijapatikana." }, 404);
