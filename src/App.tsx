@@ -99,7 +99,7 @@ export default function App(){
     const authError=query.get('error_description')||hash.get('error_description')
     setSession(data.session)
     if(authError){
-     setAuthLinkError(decodeURIComponent(authError.replace(/\+/g,' ')
+     setAuthLinkError(authError)
     }else if(path==='/auth/reset-password'||query.get('type')==='recovery'||hash.get('type')==='recovery'){
      if(data.session){
       setPasswordRecovery(true)
