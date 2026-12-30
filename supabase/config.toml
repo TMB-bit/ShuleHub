@@ -1,13 +1,45 @@
 project_id = "fboeeftlgrtqtpowudro"
 
+# Edge Function gateway JWT verification settings from the live Supabase project.
+# Functions with verify_jwt = false perform their own JWT/staff-session validation.
+[functions.mongodb-connection-test]
+verify_jwt = true
+
+[functions.provision-school-sites]
+verify_jwt = true
+
+[functions.tinybird-ingest]
+verify_jwt = false
+
+[functions.staff-auth]
+verify_jwt = false
+
 [functions.send-welcome-email]
 verify_jwt = true
 
-[functions.tinybird-analytics]
+[functions.mongodb-content]
+verify_jwt = false
+
+[functions.secretary-pin-auth]
+verify_jwt = false
+
+[functions.staff-communication]
+verify_jwt = false
+
+[functions.result-workflow]
 verify_jwt = false
 
 [functions.tinybird-dashboard]
 verify_jwt = false
 
-[functions.mongodb-content]
+[functions.notify-school-site-ready]
+verify_jwt = true
+
+[functions.staff-media]
+verify_jwt = false
+
+[functions.tinybird-analytics]
+verify_jwt = false
+
+[functions.staff-data]
 verify_jwt = false
