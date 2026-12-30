@@ -1,0 +1,13 @@
+project_id = "fboeeftlgrtqtpowudro"
+
+[functions.send-welcome-email]
+verify_jwt = true
+
+[functions.tinybird-analytics]
+verify_jwt = false
+
+[functions.tinybird-dashboard]
+verify_jwt = false
+
+[functions.mongodb-content]
+verify_jwt = false
