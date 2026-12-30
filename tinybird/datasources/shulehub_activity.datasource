@@ -1,0 +1,18 @@
+DESCRIPTION >
+  ShuleHub privacy-filtered activity analytics. No student names, IDs, marks, emails, or message bodies.
+
+SCHEMA >
+  `timestamp` DateTime64(3) `json:$.timestamp`,
+  `event_id` String `json:$.event_id`,
+  `school_id` String `json:$.school_id`,
+  `branch_id` String `json:$.branch_id`,
+  `actor_role` LowCardinality(String) `json:$.actor_role`,
+  `event_type` LowCardinality(String) `json:$.event_type`,
+  `entity_type` LowCardinality(String) `json:$.entity_type`,
+  `metadata` String `json:$.metadata` DEFAULT '{}'
+
+ENGINE "MergeTree"
+ENGINE_PARTITION_KEY "toYYYYMM(timestamp)"
+ENGINE_SORTING_KEY "school_id, branch_id, timestamp, event_type"
+ENGINE_TTL "timestamp + toIntervalDay(180)"
+TOKEN "shulehub_activity_ingest" APPEND
